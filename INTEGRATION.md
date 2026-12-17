@@ -121,3 +121,56 @@ goes only to the allow-listed owner chat, so it needs no approval dialog.
 2. GP Flow → Vault → add secret `telegram_bot_token`, paste the token yourself.
 3. Send any message to your bot; get your chat ID from @userinfobot. Put it in `ownerChatIds`.
 4. Apps Script: follow `apps-script/DEPLOY.md`.
+
+## Document Q&A / local RAG (from docs-rag)
+
+New files: `src/lib/rag/{chunk,vector,embed,store,index}.ts`, `src/nodes/ragNodes.tsx`,
+`src/components/KnowledgeView.tsx`, `scripts/rag-core-test.ts`. No new dependencies.
+Embeddings: Ollama `/api/embed` with `nomic-embed-text` (URL and Force-CPU from `src/lib/ollama.ts`).
+Storage: IndexedDB database `gpflow-rag` (stores `kbs`, `docs`, `chunks`). PDF is **not** supported yet
+(pdf.js is not a dependency); PDF files get a clear "save as .txt/.md" error. Adding `pdfjs-dist` later
+only needs a branch in `readFileText()` in `src/lib/rag/index.ts`.
+
+### src/nodes/types.tsx
+```ts
+import { RAG_KINDS, ragNodeTypes } from './ragNodes';
+export const NODE_KINDS = { ...BASE_KINDS, ...TELEGRAM_KINDS, ...GOOGLE_NODE_KINDS, ...RAG_KINDS };
+export const nodeTypes = { /* existing */ ...ragNodeTypes };
+```
+
+### src/lib/run.ts — in `runNode`, next to the Google/Telegram dispatch
+```ts
+import { runRagNode } from '../nodes/ragNodes';
+// ...
+const rr = await runRagNode(node.type, cfg, T, ctx);
+if (rr) return rr;
+```
+
+### Agent tool `search_knowledge(query, knowledge_base?)` — src/lib/tools.ts
+`tools.ts` must not import `ragNodes.tsx` at module top if that creates a cycle (ragNodes imports only
+*types* from tools/run, so a normal import is fine):
+```ts
+import { SEARCH_KNOWLEDGE_TOOL } from '../nodes/ragNodes';
+export const TOOLS = { /* existing */, search_knowledge: SEARCH_KNOWLEDGE_TOOL };
+```
+The knowledge base used is the tool argument, else flow variable `knowledge_base` (Set node), else "My notes".
+Optionally add `search_knowledge` to the agent's default `tools` string in types.tsx.
+
+### src/App.tsx
+- View switch: add a `'knowledge'` view and a "Knowledge" button next to Inbox:
+  ```tsx
+  import { KnowledgeView } from './components/KnowledgeView';
+  {view === 'knowledge' && <KnowledgeView models={models} signedIn={signedIn} />}
+  ```
+- Config panel: field labels from `RAG_LABELS` (merge into the label map at ~line 432), hint from
+  `RAG_HINTS[node.type]` when `isRagKind(node.type)`, and for `ragAdd` render
+  `<RagFilePicker onPick={(patch) => updateConfig(patch)} />` (sets `name` and `text`).
+  `ragAsk.model` should use the same model dropdown as Chat/Agent.
+- Drive "Open from Drive" list: `listWorkflows()` will also return knowledge-base exports
+  (`kb-*.json`, format `gpflow-kb/v1`). Filter `f.name.startsWith('kb-')` out of the workflow list
+  (or add it to the exclusion list in `google.ts`).
+
+### Test
+`scripts/rag-core-test.ts` (chunk → embed → cosine search against 127.0.0.1:11500, Force-CPU on)
+passed: 3/3 queries returned the right section (scores 0.74–0.84). IndexedDB code is typechecked
+but only exercised in the browser.
