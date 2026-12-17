@@ -1,0 +1,93 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "web-summarizer",
+  "name": "Web page summarizer",
+  "icon": "🌐",
+  "category": "AI tools",
+  "description": "Give a URL; GP Flow fetches the page and the local AI summarizes it in five bullet points.",
+  "setup": [
+    "Ollama running with at least one model"
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "trig",
+        "type": "manualTrigger",
+        "position": {
+          "x": 40,
+          "y": 80
+        },
+        "data": {
+          "label": "URL",
+          "config": {
+            "input": "https://example.com"
+          }
+        }
+      },
+      {
+        "id": "get",
+        "type": "httpRequest",
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "data": {
+          "label": "Fetch page",
+          "config": {
+            "method": "GET",
+            "url": "{{input}}",
+            "headers": "",
+            "body": ""
+          }
+        }
+      },
+      {
+        "id": "sum",
+        "type": "chat",
+        "position": {
+          "x": 520,
+          "y": 80
+        },
+        "data": {
+          "label": "Summarize",
+          "config": {
+            "model": "",
+            "system": "Summarize web pages. Ignore menus, ads and code.",
+            "prompt": "Summarize this page in 5 bullet points:\n\n{{input}}"
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "notify",
+        "position": {
+          "x": 760,
+          "y": 80
+        },
+        "data": {
+          "label": "Show summary",
+          "config": {
+            "message": "{{input}}"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "trig",
+        "target": "get"
+      },
+      {
+        "id": "e2",
+        "source": "get",
+        "target": "sum"
+      },
+      {
+        "id": "e3",
+        "source": "sum",
+        "target": "note"
+      }
+    ]
+  }
+}

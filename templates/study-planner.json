@@ -1,0 +1,142 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "study-planner",
+  "name": "Study planner",
+  "icon": "📚",
+  "category": "Planning",
+  "description": "Give a topic; the AI writes a 3-session study plan and puts the first session in your calendar at the time you set. If you add attendees, GP Flow asks before inviting anyone.",
+  "setup": [
+    "Google sign-in (Tasks, Calendar, Gmail scopes are asked for on first use)",
+    "Ollama running with at least one model"
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "trig",
+        "type": "manualTrigger",
+        "position": {
+          "x": 40,
+          "y": 80
+        },
+        "data": {
+          "label": "Topic",
+          "config": {
+            "input": "Linear algebra: eigenvalues"
+          }
+        }
+      },
+      {
+        "id": "save",
+        "type": "set",
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "data": {
+          "label": "Remember topic",
+          "config": {
+            "key": "topic",
+            "value": "{{input}}"
+          }
+        }
+      },
+      {
+        "id": "when",
+        "type": "set",
+        "position": {
+          "x": 280,
+          "y": 220
+        },
+        "data": {
+          "label": "Session time (edit me)",
+          "config": {
+            "key": "start",
+            "value": "2027-01-05 18:00"
+          }
+        }
+      },
+      {
+        "id": "plan",
+        "type": "chat",
+        "position": {
+          "x": 520,
+          "y": 80
+        },
+        "data": {
+          "label": "Make a plan",
+          "config": {
+            "model": "",
+            "system": "You are a study coach. Plain text.",
+            "prompt": "Make a 3-session study plan (45 minutes each) for: {{vars.topic}}. For each session: goal, what to read, one practice exercise."
+          }
+        }
+      },
+      {
+        "id": "show",
+        "type": "notify",
+        "position": {
+          "x": 760,
+          "y": 80
+        },
+        "data": {
+          "label": "Show plan",
+          "config": {
+            "message": "{{input}}"
+          }
+        }
+      },
+      {
+        "id": "ev",
+        "type": "gEventCreate",
+        "position": {
+          "x": 760,
+          "y": 220
+        },
+        "data": {
+          "label": "Session 1 in calendar",
+          "config": {
+            "calendar": "primary",
+            "summary": "Study: {{vars.topic}} (1/3)",
+            "start": "{{vars.start}}",
+            "end": "",
+            "location": "",
+            "description": "{{input}}",
+            "attendees": ""
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "trig",
+        "target": "save"
+      },
+      {
+        "id": "e2",
+        "source": "trig",
+        "target": "when"
+      },
+      {
+        "id": "e3",
+        "source": "save",
+        "target": "plan"
+      },
+      {
+        "id": "e4",
+        "source": "when",
+        "target": "plan"
+      },
+      {
+        "id": "e5",
+        "source": "plan",
+        "target": "show"
+      },
+      {
+        "id": "e6",
+        "source": "plan",
+        "target": "ev"
+      }
+    ]
+  }
+}

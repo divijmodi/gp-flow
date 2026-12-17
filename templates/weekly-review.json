@@ -1,0 +1,124 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "weekly-review",
+  "name": "Weekly review",
+  "icon": "🗓️",
+  "category": "Daily",
+  "description": "Sunday evening: open tasks plus next week's calendar, turned into a short review with priorities by the local AI.",
+  "setup": [
+    "Google sign-in (Tasks, Calendar, Gmail scopes are asked for on first use)",
+    "Ollama running with at least one model"
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "trig",
+        "type": "schedule",
+        "position": {
+          "x": 40,
+          "y": 80
+        },
+        "data": {
+          "label": "Sundays 18:00",
+          "config": {
+            "when": "every sunday at 18:00",
+            "input": "",
+            "enabled": "yes"
+          }
+        }
+      },
+      {
+        "id": "tasks",
+        "type": "gTaskList",
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "data": {
+          "label": "Open tasks",
+          "config": {
+            "list": "@default",
+            "showCompleted": "no",
+            "max": "50"
+          }
+        }
+      },
+      {
+        "id": "events",
+        "type": "gEventList",
+        "position": {
+          "x": 280,
+          "y": 220
+        },
+        "data": {
+          "label": "Next 7 days",
+          "config": {
+            "calendar": "primary",
+            "days": "7",
+            "query": "",
+            "max": "30"
+          }
+        }
+      },
+      {
+        "id": "rev",
+        "type": "agent",
+        "position": {
+          "x": 520,
+          "y": 80
+        },
+        "data": {
+          "label": "Weekly review",
+          "config": {
+            "model": "",
+            "system": "You are GP, a calm weekly-review coach.",
+            "prompt": "My open tasks and next week's events (JSON):\n{{input}}\n\nWrite: 1) what looks overdue or stale, 2) the 3 priorities for next week, 3) busy days to protect. Under 200 words.",
+            "tools": "current_time",
+            "maxSteps": "3"
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "notify",
+        "position": {
+          "x": 760,
+          "y": 80
+        },
+        "data": {
+          "label": "Show review",
+          "config": {
+            "message": "{{input}}"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "trig",
+        "target": "tasks"
+      },
+      {
+        "id": "e2",
+        "source": "trig",
+        "target": "events"
+      },
+      {
+        "id": "e3",
+        "source": "tasks",
+        "target": "rev"
+      },
+      {
+        "id": "e4",
+        "source": "events",
+        "target": "rev"
+      },
+      {
+        "id": "e5",
+        "source": "rev",
+        "target": "note"
+      }
+    ]
+  }
+}

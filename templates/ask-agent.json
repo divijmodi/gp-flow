@@ -1,0 +1,73 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "ask-agent",
+  "name": "Ask GP (agent with tools)",
+  "icon": "🤖",
+  "category": "AI tools",
+  "description": "A general assistant: the AI Agent can use the calculator, the clock and web requests to answer your question.",
+  "setup": [
+    "Ollama running with at least one model"
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "trig",
+        "type": "manualTrigger",
+        "position": {
+          "x": 40,
+          "y": 80
+        },
+        "data": {
+          "label": "Question",
+          "config": {
+            "input": "How many days until 1 January?"
+          }
+        }
+      },
+      {
+        "id": "ag",
+        "type": "agent",
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "data": {
+          "label": "GP agent",
+          "config": {
+            "model": "",
+            "system": "You are GP, a helpful personal assistant. Use tools when they help. Answer briefly.",
+            "prompt": "{{input}}",
+            "tools": "calculator, current_time, http_get",
+            "maxSteps": "6"
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "notify",
+        "position": {
+          "x": 520,
+          "y": 80
+        },
+        "data": {
+          "label": "Answer",
+          "config": {
+            "message": "{{input}}"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "trig",
+        "target": "ag"
+      },
+      {
+        "id": "e2",
+        "source": "ag",
+        "target": "note"
+      }
+    ]
+  }
+}
