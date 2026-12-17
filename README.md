@@ -106,7 +106,7 @@ In the editor, **▶ Run** treats a Schedule trigger like a manual one, so you c
 ## Owner setup (you do these yourself)
 
 ### 1. Google Cloud OAuth client (in the dedicated project Google account)
-1. https://console.cloud.google.com → create a project (e.g. `rio-flow`).
+1. https://console.cloud.google.com → create a project (e.g. `gp-flow`).
 2. **APIs & Services → Library** → enable **Google Drive API**.
 3. **OAuth consent screen**: External, add the `.../auth/drive.file` scope, add the project account
    as a test user. (Testing mode is fine; tokens last 1 hour.)
@@ -114,7 +114,7 @@ In the editor, **▶ Run** treats a Schedule trigger like a manual one, so you c
    **Authorized JavaScript origins**:
    - `http://127.0.0.1:5173`
    - `http://localhost:5173`
-   - `https://divijmodi.github.io` (the live site is https://divijmodi.github.io/rio-flow/)
+   - `https://divijmodi.github.io` (the live site is https://divijmodi.github.io/gp-flow/)
 
    No redirect URIs are needed. Ignore the client secret: it is never used.
 5. Copy `.env.example` to `.env.local` (gitignored) and set `VITE_GOOGLE_CLIENT_ID`. Restart `npm run dev`.
@@ -123,24 +123,22 @@ Workflows are saved as JSON in a Drive folder named `GP Flow`. The `drive.file` 
 see files it created. The access token lives in browser memory only.
 
 ### 2. GitHub repo and Pages
-1. Create an empty repo on GitHub (e.g. `rio-flow`). Then:
+1. Create an empty repo on GitHub (e.g. `gp-flow`). Then:
    ```powershell
-   git remote add origin https://github.com/divijmodi/rio-flow.git
+   git remote add origin https://github.com/divijmodi/gp-flow.git
    git push -u origin main
    ```
 2. Repo **Settings → Pages → Source: GitHub Actions**.
 3. Repo **Settings → Secrets and variables → Actions → Variables** → add `GOOGLE_CLIENT_ID`
    (it is public by design, so a variable is fine).
-4. Each push to `main` deploys to `https://divijmodi.github.io/rio-flow/`.
-   (The build uses the repo name as the base path, so name the repo `rio-flow`.)
+4. Each push to `main` deploys to `https://divijmodi.github.io/gp-flow/`.
+   (The build uses the repo name as the base path, so name the repo `gp-flow`.)
 
 ## Name
-The app is now called **GP Flow** (earlier "Rio Flow", first "AgentFlow"). The GitHub repo is still
-`divijmodi/rio-flow` and the site is still https://divijmodi.github.io/rio-flow/, because renaming the
-repo changes the live URL. That is your call on GitHub (Settings → Repository name). If you rename it,
-the build follows the repo name automatically; then add the new URL to the OAuth origins and OLLAMA_ORIGINS.
-Saved data carries over: old workflow files (`rioflow/v1`, `agentflow/v1`) still import, the old Drive
-folder "Rio Flow" is still read, and this browser's settings, vault and inbox keep working.
+The app is called **GP Flow** (earlier "Rio Flow", first "AgentFlow"). The repo is `divijmodi/gp-flow`
+and the site is https://divijmodi.github.io/gp-flow/. Saved data carries over: old workflow files
+(`rioflow/v1`, `agentflow/v1`) still import, the old Drive folder "Rio Flow" is still read, and this
+browser's settings, vault and inbox keep working.
 
 ## Folder name
 The project folder is still `E:\AgentFlow` (the old name). It is safe to rename it to `E:\GPFlow`

@@ -1,6 +1,6 @@
 # GP Flow: plan
 
-(Formerly "Rio Flow", first "AgentFlow". Repo and URL keep the name rio-flow for now. The project folder is still `E:\AgentFlow`; it can be renamed later.)
+(Formerly "Rio Flow", first "AgentFlow". Repo: divijmodi/gp-flow, site https://divijmodi.github.io/gp-flow/. The project folder is still `E:\AgentFlow`; it can be renamed later.)
 
 A free, n8n-style visual builder for AI agents and automations. It is a helper project
 to the portable offline assistant in `E:\AI-Companion` (a separate build).
