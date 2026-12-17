@@ -116,3 +116,4 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .ib-section-head { display: flex; align-items: center; justify-content: space-between; }
 .ib-section h2 { font-size: 15px; margin: 0; }
 .af-primary:disabled { background: var(--red); color: #fff; border-color: var(--red); }
+.af-pre { white-space: pre-wrap; } .ib-model input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; width: 150px; }

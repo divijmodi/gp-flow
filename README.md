@@ -36,6 +36,11 @@ For the online site to reach Ollama, start Ollama with
 (in the AI-Companion start script). Without it Ollama answers 403 to the site.
 The drive's launcher (Start Rio.bat) already sets this.
 
+On the online site, Chrome and Edge may block it from reaching the AI on your computer. If **AI** shows ⚠:
+click the icon left of the address bar → Site settings → **Local network access** → Allow, then reload.
+Ad blockers or Brave Shields can block it too. If the model list cannot load, you can still type a model
+name (for example `qwen2.5:3b`); Rio Flow remembers the last one you used.
+
 If the graphics driver crashes Ollama, turn on **Force CPU (num_gpu=0)** under **AI**. Rio Flow also
 switches it on by itself the first time it sees a GPU crash. CPU mode is slower (a 3B model can take
 about a minute for its first reply) but works on any laptop.

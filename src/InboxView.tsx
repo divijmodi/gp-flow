@@ -19,7 +19,8 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
   useEffect(() => {
     if (!model && models.length) setModel(models.find((m) => /qwen2\.5:(1\.5|3)b/.test(m)) || models[0]);
   }, [models, model]);
-  const activeModel = models.includes(model) ? model : null;
+  // A typed model name is used even when the list could not be loaded.
+  const activeModel = models.includes(model) || (!models.length && model.trim()) ? model.trim() : null;
   useEffect(() => { if (activeModel) inbox.sortWaiting(activeModel); }, [activeModel]);
 
   const capture = () => {
@@ -56,10 +57,8 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
       <div className="ib-capture-row">
         <button className="af-primary" onClick={capture} disabled={!text.trim()}>Add to inbox</button>
         <label className="ib-model">Sort with
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            {!models.length && <option value="">(local AI not reachable: simple rules)</option>}
-            {models.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          <input list="af-models" value={model} placeholder="e.g. qwen2.5:3b" onChange={(e) => setModel(e.target.value)} />
+          {!models.length && <span className="af-status" title="Check AI settings">AI not reachable: simple rules for now</span>}
         </label>
         <span className="af-spacer" />
         {signedIn ? <button onClick={sync}>Sync with Drive</button> : <span className="af-hint">Stored in this browser. Sign in to sync with Drive.</span>}

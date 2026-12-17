@@ -133,7 +133,7 @@ function Editor() {
       {
         id: newId(), type: kind, selected: true,
         position: position ?? { x: 120 + Math.random() * 200, y: 200 + Math.random() * 160 },
-        data: { label: spec.title, config: { ...spec.defaults } },
+        data: { label: spec.title, config: { ...spec.defaults, ...('model' in spec.defaults ? { model: ol.getLastModel() } : {}) } },
       },
     ]);
   };
@@ -301,7 +301,7 @@ function Editor() {
                 onChange={(e) => { ol.setForceCpu(e.target.checked); setForceCpuState(e.target.checked); }} />
                 Force CPU (num_gpu=0): slower, but works on laptops whose graphics driver crashes Ollama.
                 Switched on automatically if a GPU crash is detected.</label>
-              {ollamaMsg ? <p className="af-status">{ollamaMsg}</p> : <p className="af-hint">Connected. Models: {models.join(', ')}</p>}
+              {ollamaMsg ? <p className="af-status af-pre">{ollamaMsg}</p> : <p className="af-hint">Connected. Models: {models.join(', ')}</p>}
               <p className="af-hint">Ollama runs on this computer; nothing is sent to any cloud AI. For the online site, Ollama's
                 OLLAMA_ORIGINS must include https://divijmodi.github.io (see README).</p>
               {'Notification' in window && Notification.permission === 'default' && (
@@ -328,10 +328,13 @@ function Editor() {
                 return (
                   <label key={k}>{FIELD_LABELS[k] || k}
                     {k === 'model' ? (
-                      <select value={v} onChange={(e) => set(e.target.value)}>
-                        <option value="">Pick a model…</option>
-                        {[...new Set([...models, ...(v ? [v] : [])])].map((m) => <option key={m}>{m}</option>)}
-                      </select>
+                      <>
+                        <input list="af-models" value={v} placeholder="Pick or type, e.g. qwen2.5:3b"
+                          onChange={(e) => { set(e.target.value); ol.setLastModel(e.target.value); }} />
+                        <span className={models.length ? 'af-hint' : 'af-status'}>
+                          {models.length ? `${models.length} models found on this computer` : 'No models found: check AI settings (you can still type a model name).'}
+                        </span>
+                      </>
                     ) : k === 'method' ? (
                       <select value={v} onChange={(e) => set(e.target.value)}>
                         {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
@@ -374,6 +377,9 @@ function Editor() {
       </div>
       )}
       {dialog}
+      <datalist id="af-models">
+        {[...new Set([...models, ...ol.SUGGESTED_MODELS])].map((m) => <option key={m} value={m} />)}
+      </datalist>
       <div className="af-toasts">{toasts.map((t) => (
         <div key={t.id} className="af-toast" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>{t.text}</div>))}
       </div>

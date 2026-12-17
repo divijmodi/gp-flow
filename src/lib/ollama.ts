@@ -3,6 +3,26 @@ const KEY = 'rioflow.ollamaUrl';
 export const DEFAULT_OLLAMA = 'http://127.0.0.1:11500';
 export const getOllamaUrl = () => (localStorage.getItem(KEY) || DEFAULT_OLLAMA).replace(/\/+$/, '');
 export const setOllamaUrl = (u: string) => localStorage.setItem(KEY, u.trim());
+
+/** Models to suggest when the list cannot be loaded (the ones on the drive). */
+export const SUGGESTED_MODELS = ['qwen2.5:1.5b', 'qwen2.5:3b', 'llama3.1:8b'];
+const LAST_MODEL = 'rioflow.lastModel';
+export const getLastModel = () => localStorage.getItem(LAST_MODEL) || '';
+export const setLastModel = (m: string) => { if (m.trim()) localStorage.setItem(LAST_MODEL, m.trim()); };
+
+/** Plain-language help when the browser cannot reach the local engine at all. */
+export function unreachableMessage() {
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  return [
+    `Can't reach the local AI at ${getOllamaUrl()}.`,
+    '• Is the drive plugged in and the AI engine started (Start-Engine.bat or Start Rio.bat)?',
+    ...(local ? [] : [
+      '• Chrome/Edge: allow "Local network access" for this site: click the icon left of the address bar → Site settings → Local network access → Allow, then reload.',
+      '• Turn off ad blockers or Brave Shields for this site.',
+      '• Or use the local version (npm run dev → http://127.0.0.1:5173).',
+    ]),
+  ].join('\n');
+}
 const CPU_KEY = 'rioflow.forceCpu';
 /** Force CPU (num_gpu=0): for laptops whose GPU driver crashes Ollama. */
 export const getForceCpu = () => localStorage.getItem(CPU_KEY) === '1';
@@ -26,8 +46,10 @@ async function post(body: any, signal?: AbortSignal): Promise<Response> {
 }
 
 export async function listModels(): Promise<string[]> {
-  const r = await fetch(`${getOllamaUrl()}/api/tags`);
-  if (!r.ok) throw new Error(`Ollama ${r.status}: check it runs and OLLAMA_ORIGINS allows this page`);
+  let r: Response;
+  try { r = await fetch(`${getOllamaUrl()}/api/tags`); } catch { throw new Error(unreachableMessage()); }
+  if (r.status === 403) throw new Error(`The local AI refused this site (403): add ${location.origin} to OLLAMA_ORIGINS (the drive's launcher does this).`);
+  if (!r.ok) throw new Error(`Local AI error ${r.status}`);
   const j = await r.json();
   return (j.models || []).map((m: any) => m.name as string).filter((n: string) => !/embed/i.test(n));
 }
@@ -40,7 +62,7 @@ export async function chat(model: string, messages: ChatMsg[], signal?: AbortSig
     r = await post({ model, messages, stream: false }, signal);
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
-    throw new Error(`Cannot reach Ollama at ${getOllamaUrl()} (is it running? is OLLAMA_ORIGINS set?)`);
+    throw new Error(unreachableMessage());
   }
   if (r.status === 403) throw new Error('Ollama refused this page: add its origin to OLLAMA_ORIGINS');
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -59,7 +81,7 @@ export async function chatTurn(model: string, messages: AgentMsg[], tools: ToolS
     r = await post({ model, messages, tools, stream: false }, signal);
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
-    throw new Error(`Cannot reach Ollama at ${getOllamaUrl()} (is it running? is OLLAMA_ORIGINS set?)`);
+    throw new Error(unreachableMessage());
   }
   if (r.status === 403) throw new Error('Ollama refused this page: add its origin to OLLAMA_ORIGINS');
   const text = await r.text();
@@ -78,7 +100,7 @@ export async function chatJson<T = any>(model: string, messages: ChatMsg[], sche
     r = await post({ model, messages, format: schema, stream: false, options: { temperature: 0 } }, signal);
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
-    throw new Error(`Cannot reach Ollama at ${getOllamaUrl()}`);
+    throw new Error(unreachableMessage());
   }
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const j = await r.json();
