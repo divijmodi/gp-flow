@@ -59,13 +59,14 @@ export function evalCondition(cond: string, input: string): boolean {
   throw new Error(`Unknown condition "${c}". Use e.g. "contains: yes", "equals: done", "not empty", "> 5".`);
 }
 
-export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, startInput = '') {
+/** Run a flow. `startIds` limits which trigger nodes start it (the runner uses this); default: every trigger. */
+export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, startInput = '', startIds?: string[]) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const incoming = new Map<string, Edge[]>();
   edges.forEach((e) => incoming.set(e.target, [...(incoming.get(e.target) || []), e]));
   // Order: Kahn topological sort over nodes reachable from triggers.
   const reach = new Set<string>();
-  const stack = nodes.filter((n) => isTrigger(n.type)).map((n) => n.id);
+  const stack = nodes.filter((n) => isTrigger(n.type) && (!startIds || startIds.includes(n.id))).map((n) => n.id);
   if (!stack.length) throw new Error('Add a Manual or Telegram trigger node to start the flow.');
   while (stack.length) {
     const id = stack.pop()!; if (reach.has(id)) continue; reach.add(id);
@@ -120,7 +121,8 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
   if (tgr) return tgr;
   switch (node.type) {
     case 'manualTrigger':
-      return { output: T(cfg.input || '') || input };
+      // Input given to the run (runner, MCP) wins over the start text typed in the node.
+      return { output: input || T(cfg.input || '') };
     case 'chat': {
       if (!cfg.model) throw new Error('Pick a model');
       const prompt = T(cfg.prompt || '{{input}}');

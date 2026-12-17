@@ -72,6 +72,19 @@ Anything that changes something outside the browser (POST/PUT/PATCH/DELETE reque
 deletes from the vault opens an **Approval needed** dialog. Nothing happens until you click **Allow once**;
 Enter or Esc denies.
 
+### Background runner (runs flows with the tab closed)
+Double-click **`E:\Start-GPFlow-Runner.bat`** (or `runner\start-runner.bat`). It uses the portable Node on
+the drive and listens on `http://127.0.0.1:8800`, which only this computer can reach. Its window shows a
+6-digit **pairing code**. In GP Flow click **⚙ Runner**, enter the code, then **Send this flow to the
+runner**. Only a hash of the pairing token is kept (`runner/data/auth.json`); flows, the Inbox copy and run
+history live in `runner/data/` on the drive (not in git). Only GP Flow's own sites may call it from a
+browser, and the runner refuses any other Host or Origin.
+
+Anything a runner flow wants to send, delete or invite waits in the runner's approval queue. The ⚙ Runner
+button shows a red count, and nothing happens until you click **Allow once**; requests expire after 15
+minutes. The vault stays in your browser, so runner flows can't use `{{secret.*}}` yet, and Google nodes
+need the browser sign-in.
+
 ### Google, Telegram and Apps Script
 - **Google nodes** (List/Create task, List/Create event, Search/Read email, Create/Send draft) ask for
   Google sign-in the first time and only the permission each needs. Sending a draft and creating an event

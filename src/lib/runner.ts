@@ -1,0 +1,47 @@
+// Talks to the GP Flow background runner on this computer (127.0.0.1:8800).
+// The pairing token is a local-only credential: it only works against the runner on this machine.
+const URL_KEY = 'gpflow.runnerUrl';
+const TOKEN_KEY = 'gpflow.runnerToken';
+export const DEFAULT_RUNNER = 'http://127.0.0.1:8800';
+export const getRunnerUrl = () => (localStorage.getItem(URL_KEY) || DEFAULT_RUNNER).replace(/\/+$/, '');
+export const setRunnerUrl = (u: string) => localStorage.setItem(URL_KEY, u.trim());
+export const isPaired = () => !!localStorage.getItem(TOKEN_KEY);
+export const unpair = () => localStorage.removeItem(TOKEN_KEY);
+
+export type RunnerApproval = { id: string; title: string; detail: string; danger: boolean; flow: string; created: string };
+export type RunnerFlow = { id: string; name: string; updated: string; nodes: number; triggers: { id: string; type: string; config?: Record<string, string> }[] };
+export type RunRecord = { at: string; why: string; flow: string; status: string; ms?: number; output?: string; errors?: string[] };
+
+export function unreachable() {
+  return `Can't reach the runner at ${getRunnerUrl()}. Start it with Start-GPFlow-Runner.bat on the drive.` +
+    (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? '' : ' On the online site, also allow "Local network access" for this site (icon left of the address bar).');
+}
+
+async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const tok = localStorage.getItem(TOKEN_KEY);
+  if (auth && tok) headers.Authorization = `Bearer ${tok}`;
+  let r: Response;
+  try { r = await fetch(getRunnerUrl() + path, { ...init, headers }); } catch { throw new Error(unreachable()); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && auth) { unpair(); throw new Error('The runner no longer knows this browser. Pair again with the code shown in the runner window.'); }
+  if (!r.ok) throw new Error(j.error || `Runner error ${r.status}`);
+  return j as T;
+}
+
+export const health = () => call<{ ok: boolean; version: string; paired: boolean }>('/health', {}, false);
+export async function pair(code: string) {
+  const r = await call<{ token: string }>('/pair', { method: 'POST', body: JSON.stringify({ code: code.trim(), label: `GP Flow on ${location.host}` }) }, false);
+  localStorage.setItem(TOKEN_KEY, r.token);
+}
+export const newPairingCode = () => call('/pairing-code', { method: 'POST' }, false).catch(() => undefined);
+export const saveFlow = (id: string, doc: unknown) => call(`/flows/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(doc) });
+export const deleteFlow = (id: string) => call(`/flows/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const listFlows = () => call<RunnerFlow[]>('/flows');
+export const runFlow = (id: string, input = '') => call<{ status: string; output: string; errors: string[]; ms: number }>(`/flows/${encodeURIComponent(id)}/run`, { method: 'POST', body: JSON.stringify({ input }) });
+export const syncInbox = (items: unknown[]) => call<{ count: number }>('/inbox', { method: 'PUT', body: JSON.stringify({ items }) });
+export const getInbox = () => call<any[]>('/inbox');
+export const saveSettings = (s: { ollamaUrl?: string; forceCpu?: boolean }) => call('/settings', { method: 'PUT', body: JSON.stringify(s) });
+export const approvals = () => call<RunnerApproval[]>('/approvals');
+export const decide = (id: string, allow: boolean) => call(`/approvals/${id}`, { method: 'POST', body: JSON.stringify({ allow }) });
+export const runs = () => call<RunRecord[]>('/runs');

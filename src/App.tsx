@@ -12,6 +12,8 @@ import * as vault from './lib/vault';
 import { useApproval } from './Approval';
 import { VaultPanel } from './VaultPanel';
 import { InboxView } from './InboxView';
+import { RunnerPanel } from './RunnerPanel';
+import * as rn from './lib/runner';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
@@ -38,6 +40,7 @@ function Editor() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(starterEdges);
   const [name, setName] = useState('My workflow');
   const [fileId, setFileId] = useState<string | undefined>();
+  const [flowId, setFlowId] = useState<string>(() => crypto.randomUUID());
   const [signedIn, setSignedIn] = useState(false);
   const [files, setFiles] = useState<g.DriveFile[] | null>(null);
   const [status, setStatus] = useState('');
@@ -57,6 +60,18 @@ function Editor() {
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [showSettings, setShowSettings] = useState(false);
   const [showVault, setShowVault] = useState(false);
+  const [showRunner, setShowRunner] = useState(false);
+  const [runnerApprovals, setRunnerApprovals] = useState<rn.RunnerApproval[]>([]);
+  const seenApprovals = useRef(new Set<string>());
+  const pollApprovals = useCallback(async () => {
+    if (!rn.isPaired()) return setRunnerApprovals([]);
+    try {
+      const list = await rn.approvals();
+      setRunnerApprovals(list);
+      for (const a of list) if (!seenApprovals.current.has(a.id)) { seenApprovals.current.add(a.id); toast(`The runner needs your approval: ${a.title}`); }
+    } catch { /* runner off: no badge */ setRunnerApprovals([]); }
+  }, []);
+  useEffect(() => { pollApprovals(); const t = setInterval(pollApprovals, 5000); return () => clearInterval(t); }, [pollApprovals]);
   const [vaultOpen, setVaultOpen] = useState(vault.isUnlocked());
   useEffect(() => vault.onVaultChange(() => setVaultOpen(vault.isUnlocked())), []);
   const { approve, dialog } = useApproval();
@@ -205,11 +220,12 @@ function Editor() {
     try { await fn(); setStatus(''); } catch (e: any) { setStatus(e?.message || String(e)); }
   };
 
-  const doc = () => ({ format: FORMAT, name, nodes: nodes.map(({ selected, dragging, measured, ...n }: any) => ({ ...n, data: { ...n.data, run: undefined } })), edges });
+  const doc = () => ({ format: FORMAT, id: flowId, name, nodes: nodes.map(({ selected, dragging, measured, ...n }: any) => ({ ...n, data: { ...n.data, run: undefined } })), edges });
 
   const open = (d: any, id?: string) => {
     if (d?.format !== FORMAT && !LEGACY_FORMATS.includes(d?.format)) throw new Error('Not a GP Flow workflow');
     setName(d.name || 'Untitled'); setNodes(d.nodes || []); setEdges(d.edges || []); setFileId(id);
+    setFlowId(typeof d.id === 'string' && /^[\w-]{1,64}$/.test(d.id) ? d.id : crypto.randomUUID());
   };
 
   const exportJson = () => {
@@ -232,7 +248,7 @@ function Editor() {
         </nav>
         {view === 'flows' && <>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
-        <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); }}>New</button>
+        <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New</button>
         <button onClick={exportJson}>Export JSON</button>
         <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
         <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
@@ -244,10 +260,13 @@ function Editor() {
           <button className="af-primary" onClick={runAll} title="Run from the Manual trigger">▶ Run</button>
         )}
         </>}
-        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setView('flows'); }}
+        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setView('flows'); }}
           title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
-        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setView('flows'); }}
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
+        <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
+          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setView('flows'); }}>
+          ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
         <span className="af-spacer" />
         {!g.hasClientId() ? (
           <span className="af-hint">Drive off: add VITE_GOOGLE_CLIENT_ID (see README)</span>
@@ -291,7 +310,10 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {showVault ? (
+          {showRunner ? (
+            <RunnerPanel flowId={flowId} flowName={name} getDoc={doc} onClose={() => setShowRunner(false)}
+              approvals={runnerApprovals} refresh={pollApprovals} />
+          ) : showVault ? (
             <VaultPanel signedIn={signedIn} approve={approve} onClose={() => setShowVault(false)} />
           ) : showSettings ? (
             <>

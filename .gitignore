@@ -21,3 +21,5 @@ client_secret*.json
 credentials*.json
 token*.json
 *.tsbuildinfo
+runner/data/
+runner/dist/
