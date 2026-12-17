@@ -20,6 +20,7 @@ import './lib/mcpClient';
 import { McpHelper } from './McpHelper';
 import { exportToAppsScript, type Export } from './lib/appsScript';
 import { ExportScriptDialog } from './ExportScriptDialog';
+import { getTheme, setTheme, type Theme } from './lib/theme';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
@@ -70,6 +71,7 @@ function Editor() {
   const [showSettings, setShowSettings] = useState(false);
   const [showVault, setShowVault] = useState(false);
   const [showRunner, setShowRunner] = useState(false);
+  const [theme, setThemeState] = useState<Theme>(getTheme());
   const [scriptExport, setScriptExport] = useState<Export | null>(null);
   const [runnerApprovals, setRunnerApprovals] = useState<rn.RunnerApproval[]>([]);
   const seenApprovals = useRef(new Set<string>());
@@ -281,6 +283,9 @@ function Editor() {
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
           onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setView('flows'); }}>
           ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
+        <button className="af-theme" title={`Theme: ${theme} (click to change)`} aria-label={`Theme: ${theme}`}
+          onClick={() => { const next: Theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; setTheme(next); setThemeState(next); }}>
+          {theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓'}</button>
         <span className="af-spacer" />
         {!g.hasClientId() ? (
           <span className="af-hint">Drive off: add VITE_GOOGLE_CLIENT_ID (see README)</span>
