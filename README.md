@@ -24,6 +24,11 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
   Delete key or **Delete selected** removes them.
 - Drop a workflow `.json` file anywhere on the page to import it.
 
+### Variable sets (Home, Office, …)
+Pick a set in the Flows toolbar (*Vars: Home*). Its values are `{{vars.name}}` in every flow, and on the
+runner once you send a flow there. *Edit variable sets…* takes one `name = value` per line; names that
+look like passwords or tokens are refused, because those belong in the Vault.
+
 ### Debugging
 - **⏯ Step**: turn it on, then ▶ Run. GP Flow pauses before each node and shows its input: *Next step*,
   *Continue to the end* or *Stop*.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as rn from './lib/runner';
 import * as inbox from './lib/inbox';
 import * as ol from './lib/ollama';
+import * as envs from './lib/envs';
 
 type Props = { flowId: string; flowName: string; getDoc: () => unknown; onSent?: () => void; onClose: () => void; approvals: rn.RunnerApproval[]; refresh: () => void };
 
@@ -60,7 +61,7 @@ export function RunnerPanel({ flowId, flowName, getDoc, onSent, onClose, approva
             </div>)}
           <button className="af-primary" disabled={busy} onClick={() => act(async () => {
             await rn.saveFlow(flowId, getDoc()); onSent?.();
-            await rn.saveSettings({ ollamaUrl: ol.getOllamaUrl(), forceCpu: ol.getForceCpu(), model: localStorage.getItem('rioflow.inboxModel') || ol.getLastModel() || undefined });
+            await rn.saveSettings({ ollamaUrl: ol.getOllamaUrl(), forceCpu: ol.getForceCpu(), model: localStorage.getItem('rioflow.inboxModel') || ol.getLastModel() || undefined, envVars: envs.activeVars() } as any);
           }, `"${flowName}" is on the runner`)}>{onRunner ? 'Update this flow on the runner' : 'Send this flow to the runner'}</button>
           {onRunner && <button disabled={busy} onClick={() => act(async () => {
             const r = await rn.runFlow(flowId); setMsg(`${r.status === 'ok' ? 'Done' : 'Finished with errors'} in ${r.ms} ms\n${r.output}${r.errors.length ? '\n' + r.errors.join('\n') : ''}`);

@@ -109,7 +109,7 @@ async function runStored(flow, input = '', startIds, why = 'manual') {
       onNode: () => {},
       approve: (a) => requestApproval(a, flow.name),
       notify: (m) => { notes.push(m); log(`[${flow.name}]`, redact(m)); },
-    }, input, starts);
+    }, input, starts, { vars: JSON.parse(localStorage.getItem('gpflow.envVars') || '{}') });
     // The flow's answer: outputs of the last nodes that ran (no outgoing edge), else the last result.
     const outgoing = new Set((flow.edges || []).map((e) => e.source));
     const ends = flow.nodes.filter((n) => !outgoing.has(n.id) && res.get(n.id)?.status === 'ok').map((n) => res.get(n.id).output || '');
@@ -259,6 +259,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (typeof b.ollamaUrl === 'string' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(b.ollamaUrl)) localStorage.setItem('rioflow.ollamaUrl', b.ollamaUrl);
       if (typeof b.forceCpu === 'boolean') localStorage.setItem('rioflow.forceCpu', b.forceCpu ? '1' : '0');
+      if (b.envVars && typeof b.envVars === 'object') localStorage.setItem('gpflow.envVars', JSON.stringify(Object.fromEntries(Object.entries(b.envVars).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && typeof v === 'string').slice(0, 100))));
       if (typeof b.model === 'string' && /^[\w.:/-]{1,80}$/.test(b.model)) localStorage.setItem('rioflow.inboxModel', b.model);
       return send(res, 200, { ok: true });
     }

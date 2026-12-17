@@ -25,6 +25,7 @@ import { StatusPanel } from './StatusPanel';
 import * as history from './lib/history';
 import * as versions from './lib/versions';
 import { VersionsPanel } from './VersionsPanel';
+import * as envs from './lib/envs';
 import { Onboarding, ONBOARDED_KEY } from './Onboarding';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
@@ -126,6 +127,10 @@ function Editor() {
   const [paused, setPausedStep] = useState<{ id: string; input: string; go: () => void; stop: () => void } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
+  const [envId, setEnvId] = useState(envs.activeId());
+  const [showEnvs, setShowEnvs] = useState(false);
+  const [envText, setEnvText] = useState<Record<string, string>>({});
+  const [envMsg, setEnvMsg] = useState('');
   const runAll = (fromId?: string) => runWith(fromId);
   const runWith = async (fromId?: string) => {
     if (running) return;
@@ -154,6 +159,7 @@ function Editor() {
         approve,
         notify: toast,
       }, fromId ? prev[fromId]?.input ?? '' : '', fromId ? [START] : undefined, {
+        vars: envs.activeVars(),
         beforeNode: stepMode ? (id, input) => id === START ? Promise.resolve() : new Promise<void>((go, stop) => {
           setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
           setPausedStep({ id, input, go: () => { setPausedStep(null); go(); }, stop: () => { setPausedStep(null); stop(new DOMException('Stopped', 'AbortError')); } });
@@ -319,20 +325,27 @@ function Editor() {
           <button className="af-primary" onClick={() => runAll()} title="Run from the Manual trigger">▶ Run</button>
         )}
         <button className={stepMode ? 'on' : ''} onClick={() => setStepMode((v) => !v)} title="Debugger: pause before each node">⏯ Step</button>
+        <select className="af-env" value={envId} aria-label="Variable set" title="Variable set: its values are {{vars.name}} in every flow"
+          onChange={(e) => { if (e.target.value === '__edit') { setEnvText(Object.fromEntries(envs.list().map((x) => [x.id, envs.format(x.vars)]))); setShowEnvs(true); setView('flows'); return; }
+            envs.setActive(e.target.value); setEnvId(e.target.value); rn.isPaired() && rn.saveSettings({ envVars: envs.activeVars() } as any).catch(() => {}); }}>
+          <option value="">No variable set</option>
+          {envs.list().map((x) => <option key={x.id} value={x.id}>Vars: {x.name}</option>)}
+          <option value="__edit">Edit variable sets…</option>
+        </select>
         <button className={showVersions ? 'on' : ''} title="Version history of this flow"
-          onClick={() => { setShowVersions((v) => !v); setShowHistory(false); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🗂 Versions</button>
+          onClick={() => { setShowVersions((v) => !v); setShowEnvs(false); setShowHistory(false); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🗂 Versions</button>
         <button className={showHistory ? 'on' : ''} title="Run history"
-          onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowVersions(false); }}>🕘 History</button>
+          onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowVersions(false); setShowEnvs(false); }}>🕘 History</button>
         </>}
-        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}
+        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}
           title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
-        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
-          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}>
+          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}>
           ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
         <button className={showStatus ? 'on' : ''} title="Status, panic button and approval rules"
-          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}>🩺 Status</button>
+          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}>🩺 Status</button>
         <button className="af-theme" title={`Theme: ${theme} (click to change)`} aria-label={`Theme: ${theme}`}
           onClick={() => { const next: Theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; setTheme(next); setThemeState(next); }}>
           {theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓'}</button>
@@ -391,7 +404,27 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {showVersions ? (
+          {showEnvs ? (
+            <>
+              <h3>Variable sets</h3>
+              <p className="af-hint">One <code>name = value</code> per line. The selected set's values are <code>{'{{vars.name}}'}</code> in every flow (and on the runner).
+                Not for passwords or tokens: put those in the Vault.</p>
+              {envs.list().map((x) => (
+                <label key={x.id}>{x.name}<textarea rows={4} value={envText[x.id] ?? ''} onChange={(e) => setEnvText((t) => ({ ...t, [x.id]: e.target.value }))} /></label>))}
+              <button className="af-primary" onClick={() => {
+                const errs: string[] = [];
+                const next = envs.list().map((x) => { const p = envs.parse(envText[x.id] ?? ''); errs.push(...p.errors.map((m) => `${x.name}: ${m}`)); return { ...x, vars: p.vars }; });
+                if (errs.length) { setEnvMsg(errs.join('\n')); return; }
+                envs.save(next); setEnvMsg('Saved');
+                if (rn.isPaired()) rn.saveSettings({ envVars: envs.activeVars() } as any).catch(() => {});
+              }}>Save</button>
+              <button onClick={() => { const name = window.prompt('Name of the new variable set (e.g. Travel)'); if (!name?.trim()) return;
+                const id = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30) || crypto.randomUUID();
+                envs.save([...envs.list(), { id, name: name.trim(), vars: {} }]); setEnvText((t) => ({ ...t, [id]: '' })); }}>Add a set</button>
+              {envMsg && <p className="af-status af-pre">{envMsg}</p>}
+              <button onClick={() => { setShowEnvs(false); setEnvMsg(''); }}>Close</button>
+            </>
+          ) : showVersions ? (
             <VersionsPanel flowId={flowId} signedIn={signedIn} current={() => doc() as any} onClose={() => setShowVersions(false)}
               onRestore={(d) => { setName(d.name); setNodes(d.nodes as AFNode[]); setEdges(d.edges); setResults({}); }} />
           ) : showHistory ? (
