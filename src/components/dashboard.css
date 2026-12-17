@@ -1,0 +1,35 @@
+/* Home dashboard. Uses the app's tokens from styles.css with fallbacks. */
+.dash-view { padding: 20px 24px; overflow: auto; height: 100%; box-sizing: border-box; color: var(--text, #1F1F24); }
+.dash-head h2 { margin: 0; font-size: 24px; }
+.dash-head p { margin: 2px 0 0; color: var(--muted, #7A7A85); }
+.dash-capture { display: flex; gap: 8px; margin: 18px 0; align-items: center; }
+.dash-capture input { flex: 1; padding: 12px 14px; font: inherit; border: 1px solid var(--border, #E3E3E6); border-radius: 12px; }
+.dash-capture input:focus { outline: 2px solid var(--red, #E53935); outline-offset: 1px; }
+.dash-capture button, .dash-cta button { padding: 11px 18px; border: 0; border-radius: 12px; background: var(--red, #E53935); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.dash-capture button:disabled { opacity: .5; cursor: default; }
+.dash-saved { color: #2e7d32; font-size: 13px; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.dash-card { background: #fff; border: 1px solid var(--border, #E3E3E6); border-radius: var(--radius, 14px); box-shadow: var(--shadow, 0 2px 10px rgba(0,0,0,.06)); padding: 16px; font-size: 14px; }
+.dash-wide { grid-column: 1 / -1; }
+.dash-card h3 { margin: 0 0 8px; font-size: 15px; }
+.dash-card h4 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #7A7A85); }
+.dash-card-head { display: flex; justify-content: space-between; align-items: center; }
+.dash-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 700px) { .dash-cols { grid-template-columns: 1fr; } }
+.dash-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dash-list li { display: flex; gap: 8px; align-items: center; }
+.dash-time { font-variant-numeric: tabular-nums; color: var(--red-dark, #C62828); font-weight: 600; min-width: 58px; }
+.dash-due { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--surface, #F7F7F8); color: var(--muted, #7A7A85); }
+.dash-due.today { background: var(--red-soft, #FDECEA); color: var(--red-dark, #C62828); }
+.dash-due.late, .dash-late { background: var(--red, #E53935); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 11px; }
+.dash-big { font-size: 36px; font-weight: 700; color: var(--red, #E53935); }
+.dash-big span { font-size: 14px; font-weight: 500; color: var(--muted, #7A7A85); margin-left: 6px; }
+.dash-muted { color: var(--muted, #7A7A85); margin: 4px 0; }
+.dash-err { color: var(--red-dark, #C62828); margin: 4px 0; }
+.dash-link { border: 0; background: none; color: var(--red, #E53935); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.dash-link:disabled { opacity: .5; }
+.dash-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #bbb; }
+.dash-dot.ok { background: #2e7d32; }
+.dash-dot.off { background: var(--red, #E53935); }
+.dash-cta { background: var(--red-soft, #FDECEA); border-color: transparent; }
+.dash-cta p { margin: 0 0 12px; }

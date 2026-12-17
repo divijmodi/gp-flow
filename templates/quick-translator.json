@@ -1,0 +1,91 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "quick-translator",
+  "name": "Quick translator",
+  "icon": "🔤",
+  "category": "AI tools",
+  "description": "Translate any text. Change the language in the \"Target language\" node.",
+  "setup": [
+    "Ollama running with at least one model"
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "trig",
+        "type": "manualTrigger",
+        "position": {
+          "x": 40,
+          "y": 80
+        },
+        "data": {
+          "label": "Text",
+          "config": {
+            "input": "Good morning, how are you?"
+          }
+        }
+      },
+      {
+        "id": "lang",
+        "type": "set",
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "data": {
+          "label": "Target language",
+          "config": {
+            "key": "lang",
+            "value": "Hindi"
+          }
+        }
+      },
+      {
+        "id": "tr",
+        "type": "chat",
+        "position": {
+          "x": 520,
+          "y": 80
+        },
+        "data": {
+          "label": "Translate",
+          "config": {
+            "model": "",
+            "system": "You are a translator. Output only the translation.",
+            "prompt": "Translate into {{vars.lang}}:\n\n{{input}}"
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "notify",
+        "position": {
+          "x": 760,
+          "y": 80
+        },
+        "data": {
+          "label": "Show",
+          "config": {
+            "message": "{{input}}"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "trig",
+        "target": "lang"
+      },
+      {
+        "id": "e2",
+        "source": "lang",
+        "target": "tr"
+      },
+      {
+        "id": "e3",
+        "source": "tr",
+        "target": "note"
+      }
+    ]
+  }
+}
