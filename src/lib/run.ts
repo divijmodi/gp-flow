@@ -225,6 +225,19 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       if (r.isError) throw new Error(r.text.slice(0, 500) || 'The tool reported an error');
       return { output: r.text };
     }
+    case 'jsonParse': {
+      // Takes the first JSON object in the input (AI answers often wrap it in text or ```), and saves each
+      // top-level field as a flow variable: {{vars.<prefix><field>}}.
+      const t = input.replace(/```(?:json)?/g, '');
+      const start = t.indexOf('{'), end = t.lastIndexOf('}');
+      if (start < 0 || end <= start) throw new Error('No JSON object found in the input');
+      let obj: any;
+      try { obj = JSON.parse(t.slice(start, end + 1)); } catch { throw new Error('The input has a JSON object, but it is not valid JSON'); }
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Expected a JSON object');
+      const prefix = (cfg.prefix || '').replace(/[^\w-]/g, '');
+      for (const [k, v] of Object.entries(obj)) if (/^[\w-]{1,40}$/.test(k)) vars[prefix + k] = typeof v === 'string' ? v : JSON.stringify(v);
+      return { output: JSON.stringify(obj, null, 2) };
+    }
     case 'today': {
       // Local Inbox always; Google Tasks and Calendar only when asked (google: yes) and signed in in the browser.
       const t = summarize(inboxStore.all());

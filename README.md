@@ -58,6 +58,13 @@ what is due today or overdue, replies waiting, and today's ideas. Fix anything, 
 Items are stored in this browser. When signed in, **Sync with Drive** merges them with
 `GP Flow/inbox.rioflow.json` (newest change wins). Filing into Google Tasks and Calendar is the next phase.
 
+### On your phone
+GP Flow fits small screens: the tabs scroll, the node list becomes a strip above the canvas and the node
+panel sits below it. On the online site you can **install** it (Chrome menu → *Install app* / *Add to Home
+screen*). A small service worker keeps only the app's own files, so the editor opens fast and offline. It
+never stores answers from Google, the local AI, the runner or Telegram. On a phone, the local AI and the
+runner are on your laptop, so AI features work only on the laptop (or over your own network setup).
+
 ### Home, Templates and Knowledge
 - **Home** (the start page): quick capture, today's agenda (Google loads only when you press "Load today"),
   Inbox counts, local-AI status and recent runner runs.

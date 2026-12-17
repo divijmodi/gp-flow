@@ -4,10 +4,11 @@
   "name": "Email triage",
   "icon": "📧",
   "category": "Email",
-  "description": "Finds unread emails, summarizes each one, and writes a reply draft for the first. Nothing is sent: drafts wait in Gmail, and the Send draft node (not included) always asks for approval.",
+  "description": "Finds unread emails from the last day, sorts them into reply needed / read later / ignore, and writes a reply draft (to the right person, in the right thread) for the first one that needs a reply. Nothing is sent: the draft waits in Gmail.",
   "setup": [
-    "Google sign-in (Tasks, Calendar, Gmail scopes are asked for on first use)",
-    "Ollama running with at least one model"
+    "Google sign-in with Gmail (read and compose permission are asked for on first use)",
+    "Ollama running with a model such as qwen2.5:3b",
+    "Optional: add a Schedule trigger (e.g. weekdays at 8:00) and send the flow to the runner, or press Run"
   ],
   "flow": {
     "nodes": [
@@ -15,7 +16,7 @@
         "id": "trig",
         "type": "manualTrigger",
         "position": {
-          "x": 40,
+          "x": 0,
           "y": 80
         },
         "data": {
@@ -29,7 +30,7 @@
         "id": "search",
         "type": "gMailSearch",
         "position": {
-          "x": 280,
+          "x": 220,
           "y": 80
         },
         "data": {
@@ -41,10 +42,25 @@
         }
       },
       {
+        "id": "keep",
+        "type": "set",
+        "position": {
+          "x": 440,
+          "y": 80
+        },
+        "data": {
+          "label": "Keep the emails",
+          "config": {
+            "key": "emails",
+            "value": "{{input}}"
+          }
+        }
+      },
+      {
         "id": "sum",
         "type": "chat",
         "position": {
-          "x": 520,
+          "x": 660,
           "y": 80
         },
         "data": {
@@ -60,8 +76,8 @@
         "id": "note",
         "type": "notify",
         "position": {
-          "x": 760,
-          "y": 80
+          "x": 880,
+          "y": 0
         },
         "data": {
           "label": "Show summary",
@@ -74,15 +90,29 @@
         "id": "reply",
         "type": "chat",
         "position": {
-          "x": 760,
-          "y": 220
+          "x": 880,
+          "y": 170
         },
         "data": {
-          "label": "Draft a reply",
+          "label": "Write a reply",
           "config": {
             "model": "",
             "system": "You write polite, short email replies. Output only the reply body.",
-            "prompt": "From this triage, take the first email marked \"reply needed\" and write a reply body for it. If none needs a reply, output nothing.\n\n{{input}}"
+            "prompt": "Unread emails (JSON, with id, threadId, from, subject):\n{{vars.emails}}\n\nTriage:\n{{input}}\n\nPick the first email marked \"reply needed\". Answer with JSON only: {\"to\": sender email address, \"subject\": \"Re: \" + its subject, \"threadId\": its threadId, \"body\": a short polite reply}. If no email needs a reply, answer {\"to\": \"\"}."
+          }
+        }
+      },
+      {
+        "id": "parse",
+        "type": "jsonParse",
+        "position": {
+          "x": 1100,
+          "y": 170
+        },
+        "data": {
+          "label": "Read the reply",
+          "config": {
+            "prefix": "reply_"
           }
         }
       },
@@ -90,13 +120,13 @@
         "id": "has",
         "type": "ifElse",
         "position": {
-          "x": 1000,
-          "y": 220
+          "x": 1320,
+          "y": 170
         },
         "data": {
-          "label": "Any reply?",
+          "label": "Someone to reply to?",
           "config": {
-            "condition": "not empty"
+            "condition": "contains: @"
           }
         }
       },
@@ -104,17 +134,17 @@
         "id": "draft",
         "type": "gDraftCreate",
         "position": {
-          "x": 1240,
-          "y": 220
+          "x": 1540,
+          "y": 170
         },
         "data": {
           "label": "Save as draft",
           "config": {
-            "to": "",
+            "to": "{{vars.reply_to}}",
             "cc": "",
-            "subject": "Re: ",
-            "body": "{{input}}",
-            "threadId": ""
+            "subject": "{{vars.reply_subject}}",
+            "body": "{{vars.reply_body}}",
+            "threadId": "{{vars.reply_threadId}}"
           }
         }
       }
@@ -128,25 +158,35 @@
       {
         "id": "e2",
         "source": "search",
-        "target": "sum"
+        "target": "keep"
       },
       {
         "id": "e3",
-        "source": "sum",
-        "target": "note"
+        "source": "keep",
+        "target": "sum"
       },
       {
         "id": "e4",
         "source": "sum",
-        "target": "reply"
+        "target": "note"
       },
       {
         "id": "e5",
-        "source": "reply",
-        "target": "has"
+        "source": "sum",
+        "target": "reply"
       },
       {
         "id": "e6",
+        "source": "reply",
+        "target": "parse"
+      },
+      {
+        "id": "e7",
+        "source": "parse",
+        "target": "has"
+      },
+      {
+        "id": "e8",
         "source": "has",
         "target": "draft",
         "sourceHandle": "true"

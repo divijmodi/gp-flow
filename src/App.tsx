@@ -451,6 +451,7 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
 
 const FIELD_LABELS: Record<string, string> = {
   ...RAG_LABELS,
+  prefix: 'Variable name prefix (optional)',
   server: 'Server (runner:files, runner:memory, runner:thinking, or an https://…/mcp address)', tool: 'Tool', args: 'Arguments (JSON)',
   google: 'Include Google Tasks and Calendar (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',

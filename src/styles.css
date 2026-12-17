@@ -123,3 +123,28 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .ib-filed { color: #2e7d32; font-weight: 600; text-decoration: none; } .af-secrets li button { margin-left: 8px; }
 .af-templates { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; background: #fff; }
 .af-mcp { display: flex; flex-direction: column; gap: 6px; } .af-mcp-servers { display: flex; flex-wrap: wrap; gap: 4px; } .af-mcp-servers button.on { background: var(--red); color: #fff; border-color: var(--red); } .af-mcp li { flex-wrap: wrap; } .af-mcp li button { margin: 0; padding: 2px 8px; font-size: 12px; }
+
+/* ---------- Phones and small tablets ---------- */
+@media (max-width: 760px) {
+  html, body { font-size: 15px; }
+  .af-bar { gap: 6px; padding: 8px; }
+  .af-brand { font-size: 15px; }
+  .af-tabs { order: 10; width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .af-tabs button { white-space: nowrap; flex: none; }
+  .af-name { width: 100%; order: 11; }
+  .af-bar > button, .af-bar > .af-btn { padding: 6px 10px; }
+  .af-main { flex-direction: column; }
+  .af-palette { width: 100%; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; flex: none; }
+  .af-palette h3 { display: none; }
+  .af-palette button { flex: none; min-width: 120px; }
+  .af-canvas { min-height: 45vh; }
+  .af-inspector { width: 100%; max-height: 42vh; border-left: 0; border-top: 1px solid var(--border); flex: none; }
+  .ib-page { padding: 12px; }
+  .ib-row { flex-wrap: wrap; }
+  .ib-actions { width: 100%; justify-content: flex-start; }
+  .ib-kind { min-width: 0; }
+  .af-modal { padding: 16px; }
+  .af-toasts { left: 12px; right: 12px; max-width: none; }
+  button, .af-btn, select, input { min-height: 36px; }
+  .react-flow__minimap { display: none; }
+}
