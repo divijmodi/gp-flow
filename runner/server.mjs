@@ -7,7 +7,7 @@ import http from 'node:http';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { DATA_DIR, runFlow, redact } from './dist/engine.mjs';
+import { DATA_DIR, runFlow, redact, reloadInbox } from './dist/engine.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.GPFLOW_PORT || 8800);
@@ -87,6 +87,8 @@ async function runStored(flow, input = '', startIds, why = 'manual') {
   const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 10 * 60_000);
   const t0 = Date.now(); const notes = [];
   const starts = startIds || flow.nodes.filter((n) => n.type === 'manualTrigger').map((n) => n.id);
+  // Nodes like "Today overview" read the Inbox: give them the runner's current copy.
+  localStorage.setItem('rioflow.inbox', JSON.stringify(readJson(INBOX, []))); reloadInbox();
   try {
     if (!starts.length) throw new Error('This flow has no Manual trigger to start from');
     const res = await runFlow(flow.nodes, flow.edges || [], {
@@ -142,7 +144,13 @@ const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'a
 
 /** Extra routes (e.g. the MCP server) register here: (req, res, url) => handled? */
 const extraRoutes = [];
-const helpers = { checkToken, listFlows, findFlow, runStored, mergeInbox, readInbox: () => readJson(INBOX, []), requestApproval, listApprovals, send, readBody, httpErr };
+function answerApproval(id, allow, via = 'app') {
+  const a = approvals.get(id); if (!a) return false;
+  a.resolve(allow === true); log(`${allow === true ? 'Allowed' : 'Denied'} (${via}):`, a.title);
+  return true;
+}
+const readRuns = () => (existsSync(RUNS) ? readFileSync(RUNS, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const helpers = { checkToken, listFlows, findFlow, runStored, mergeInbox, readInbox: () => readJson(INBOX, []), requestApproval, listApprovals, answerApproval, readRuns, send, readBody, httpErr };
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -185,12 +193,13 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (typeof b.ollamaUrl === 'string' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(b.ollamaUrl)) localStorage.setItem('rioflow.ollamaUrl', b.ollamaUrl);
       if (typeof b.forceCpu === 'boolean') localStorage.setItem('rioflow.forceCpu', b.forceCpu ? '1' : '0');
+      if (typeof b.model === 'string' && /^[\w.:/-]{1,80}$/.test(b.model)) localStorage.setItem('rioflow.inboxModel', b.model);
       return send(res, 200, { ok: true });
     }
     if (p === '/approvals' && req.method === 'GET') return send(res, 200, listApprovals());
     if ((m = p.match(/^\/approvals\/([0-9a-f]{12})$/)) && req.method === 'POST') {
-      const a = approvals.get(m[1]); if (!a) throw httpErr(404, 'No such approval (already answered or expired)');
-      const b = await readBody(req); a.resolve(b.allow === true); log(b.allow === true ? 'Allowed:' : 'Denied:', a.title);
+      const b = await readBody(req);
+      if (!answerApproval(m[1], b.allow === true)) throw httpErr(404, 'No such approval (already answered or expired)');
       return send(res, 200, { ok: true });
     }
     if (p === '/runs' && req.method === 'GET') {

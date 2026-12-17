@@ -15,6 +15,7 @@ import { InboxView } from './InboxView';
 import { RunnerPanel } from './RunnerPanel';
 import * as rn from './lib/runner';
 import { nextRuns } from './lib/schedule';
+import { TEMPLATES } from './lib/templates';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
@@ -250,6 +251,13 @@ function Editor() {
         {view === 'flows' && <>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New</button>
+        <select className="af-templates" value="" aria-label="New from template" title="Start from a ready-made flow"
+          onChange={(e) => { const t = TEMPLATES.find((x) => x.id === e.target.value); if (!t) return;
+            const d = t.build(); setName(d.name); setNodes(d.nodes as AFNode[]); setEdges(d.edges); setFileId(undefined); setFlowId(crypto.randomUUID());
+            setStatus(t.description); }}>
+          <option value="">Templates…</option>
+          {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
         <button onClick={exportJson}>Export JSON</button>
         <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
         <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
@@ -429,6 +437,6 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
+  google: 'Include Google Tasks and Calendar (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

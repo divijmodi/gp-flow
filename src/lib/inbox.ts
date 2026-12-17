@@ -24,6 +24,8 @@ export type InboxItem = {
   reviewed?: boolean;
   error?: string;
   deleted?: boolean; // tombstone so a delete also syncs
+  filed?: { to: string; id: string; list?: string; link?: string; at: string };
+  fileError?: string;
 };
 
 const LS = 'rioflow.inbox';
@@ -40,6 +42,8 @@ function load(): InboxItem[] {
 function save() { localStorage.setItem(LS, JSON.stringify(items)); listeners.forEach((f) => f()); }
 
 export const all = () => items.filter((i) => !i.deleted);
+/** Re-read from storage (the runner refreshes its copy before each run). */
+export function reload() { items = load(); }
 export const raw = () => items;
 
 export function add(text: string, source: Source = 'typed'): InboxItem {
@@ -51,8 +55,16 @@ export function add(text: string, source: Source = 'typed'): InboxItem {
 export function update(id: string, patch: Partial<InboxItem>) {
   items = items.map((i) => (i.id === id ? { ...i, ...patch, updated: new Date().toISOString() } : i)); save();
 }
-export function remove(id: string) {
+/** Delete (a tombstone that syncs). Returns the item as it was, so the activity log can undo it. */
+export function remove(id: string): InboxItem | undefined {
+  const before = items.find((i) => i.id === id);
   update(id, { deleted: true, text: '', title: '', people: [] });
+  return before;
+}
+export function restore(item: InboxItem) {
+  items = [...items.filter((i) => i.id !== item.id), { ...item, deleted: false, updated: new Date().toISOString() }]
+    .sort((a, b) => b.created.localeCompare(a.created));
+  save();
 }
 
 /** Merge another copy (e.g. from Drive): newest `updated` wins per item. */

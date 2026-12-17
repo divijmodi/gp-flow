@@ -55,6 +55,10 @@ export function signOut() {
 
 export const isSignedIn = () => !!token && Date.now() < expiresAt;
 
+/** fetch() to a Google API with the signed-in (drive.file) token. */
+export const googleFetch = (url: string, init: RequestInit = {}) => api(url, init);
+export const appFolderId = () => ensureFolder();
+
 async function api(url: string, init: RequestInit = {}) {
   if (!isSignedIn()) throw new Error('Not signed in');
   const res = await fetch(url, {

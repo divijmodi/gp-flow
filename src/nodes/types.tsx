@@ -12,6 +12,7 @@ const BASE_KINDS = {
   chat: { title: 'Chat (Ollama)', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: '', prompt: '{{input}}' } },
   agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are GP, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, http_get, get_variable, list_variables', maxSteps: '6' } },
   httpRequest: { title: 'HTTP request', group: 'Tool', color: '#1565c0', inputs: true, defaults: { method: 'GET', url: '', headers: '', body: '' } },
+  today: { title: 'Today overview', group: 'Data', color: '#00897b', inputs: true, defaults: { google: 'no' } },
   ifElse: { title: 'If / else', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { condition: 'not empty' } },
   set: { title: 'Set', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { key: '', value: '' } },
   notify: { title: 'Notify', group: 'Output', color: '#c62828', inputs: true, defaults: { message: '{{input}}' } },

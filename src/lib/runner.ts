@@ -41,7 +41,7 @@ export const listFlows = () => call<RunnerFlow[]>('/flows');
 export const runFlow = (id: string, input = '') => call<{ status: string; output: string; errors: string[]; ms: number }>(`/flows/${encodeURIComponent(id)}/run`, { method: 'POST', body: JSON.stringify({ input }) });
 export const syncInbox = (items: unknown[]) => call<{ count: number }>('/inbox', { method: 'PUT', body: JSON.stringify({ items }) });
 export const getInbox = () => call<any[]>('/inbox');
-export const saveSettings = (s: { ollamaUrl?: string; forceCpu?: boolean }) => call('/settings', { method: 'PUT', body: JSON.stringify(s) });
+export const saveSettings = (s: { ollamaUrl?: string; forceCpu?: boolean; model?: string }) => call('/settings', { method: 'PUT', body: JSON.stringify(s) });
 export const approvals = () => call<RunnerApproval[]>('/approvals');
 export const decide = (id: string, allow: boolean) => call(`/approvals/${id}`, { method: 'POST', body: JSON.stringify({ allow }) });
 export const runs = () => call<RunRecord[]>('/runs');

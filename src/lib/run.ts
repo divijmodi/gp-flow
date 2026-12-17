@@ -4,6 +4,8 @@ import type { AFNode } from '../nodes/types';
 import { chat, chatTurn, type AgentMsg } from './ollama';
 import { TOOLS } from './tools';
 import * as vault from './vault';
+import * as inboxStore from './inbox';
+import { summarize, toText } from './today';
 import { isGoogleNode, runGoogleNode } from '../nodes/googleNodes';
 import { runTelegramNode } from '../nodes/telegramNodes';
 
@@ -200,6 +202,25 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
     case 'ifElse': {
       const ok = evalCondition(cfg.condition || 'not empty', input);
       return { output: input, branch: ok ? 'true' : 'false' };
+    }
+    case 'today': {
+      // Local Inbox always; Google Tasks and Calendar only when asked (google: yes) and signed in in the browser.
+      const t = summarize(inboxStore.all());
+      if (/^y/i.test(cfg.google || '') && typeof (globalThis as any).document !== 'undefined') {
+        try {
+          const [tasksMod, calMod] = await Promise.all([import('./google/tasks'), import('./google/calendar')]);
+          const end = new Date(); end.setHours(23, 59, 59, 999);
+          const [gt, ge] = await Promise.all([
+            tasksMod.listTasks('@default', { max: 50, signal: ctx.signal }),
+            calMod.listEvents({ timeMin: new Date().toISOString(), timeMax: end.toISOString(), max: 50, signal: ctx.signal }),
+          ]);
+          t.google = {
+            tasks: gt.filter((x) => x.due && x.due.slice(0, 10) <= t.date).map((x) => ({ title: x.title, due: x.due?.slice(0, 10) })),
+            events: ge.map((e) => ({ title: e.summary || '(no title)', time: e.start.dateTime ? new Date(e.start.dateTime).toTimeString().slice(0, 5) : undefined })),
+          };
+        } catch (e: any) { t.google = { note: `(Google not included: ${e?.message || e})` }; }
+      }
+      return { output: toText(t) };
     }
     case 'set': {
       if (cfg.key) vars[cfg.key] = T(cfg.value);

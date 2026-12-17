@@ -58,6 +58,21 @@ what is due today or overdue, replies waiting, and today's ideas. Fix anything, 
 Items are stored in this browser. When signed in, **Sync with Drive** merges them with
 `GP Flow/inbox.rioflow.json` (newest change wins). Filing into Google Tasks and Calendar is the next phase.
 
+### Filing, templates, Telegram commands and the activity log
+- **Filing to Google** (after you sign in): each sorted Inbox item gets a button. Tasks go to Google
+  Tasks, events with a date go to Google Calendar (no guests, so nobody is invited), ideas become rows in
+  a **GP Flow Ideas** sheet, and notes are added to a **GP Flow Notes** doc, both in the GP Flow Drive
+  folder. Tick **Auto-file to Google** to file new items as soon as they are sorted. Replies stay in the
+  Inbox. Enable the Google Sheets API and Google Docs API too.
+- **Templates…** in the Flows toolbar: *Daily briefing* (weekdays 7:30, a short AI-written briefing),
+  *Evening wrap-up* (21:00, warns about anything overdue) and *Ask the local AI*. They use the new
+  **Today overview** node, which reads your Inbox (and Google Tasks/Calendar if you set `google: yes`
+  while signed in).
+- **Telegram commands** in your own chat: `/today`, `/add <text>`, `/idea <text>`, `/ask <question>`,
+  `/help`. Plain text is saved to the Inbox. Voice notes aren't transcribed yet.
+- **Activity** (bottom of Daily review): what GP Flow filed or deleted, with **Undo**. Undoing a Google
+  task or event deletes it again and asks you first; Ideas sheet rows and Notes doc text are removed by hand.
+
 ### Vault (tokens and keys)
 Click **🔒 Vault** and choose a master password (12+ characters; it cannot be recovered). Add secrets by
 name, e.g. `telegram_bot`. They are encrypted with AES-256-GCM using a key derived from your password
@@ -84,6 +99,25 @@ Anything a runner flow wants to send, delete or invite waits in the runner's app
 button shows a red count, and nothing happens until you click **Allow once**; requests expire after 15
 minutes. The vault stays in your browser, so runner flows can't use `{{secret.*}}` yet, and Google nodes
 need the browser sign-in.
+
+### MCP server (for the GP voice app, Flowise, AnythingLLM)
+The runner is also an MCP server: **Streamable HTTP at `http://127.0.0.1:8800/mcp`**, built with the official
+MCP TypeScript SDK. Like the rest of the runner it only answers this computer and needs the pairing token
+as `Authorization: Bearer <token>`. To get a token for another app, start the runner and POST the pairing
+code from its window to `/pair` (`{"code":"123456","label":"voice app"}`); the reply holds the token.
+Keep it in that app's own secret storage.
+
+| Tool | What it does |
+|---|---|
+| `inbox_add(text, source)` | Adds a capture (`voice`, `typed`, `telegram` or `email`); the local AI sorts it |
+| `list_flows()` | Flows stored on the runner |
+| `run_flow(name_or_id, input?)` | Runs a flow and returns its text output |
+| `get_today()` | Today's events, tasks, overdue items, replies waiting and Inbox counts (local data; Google only in the app) |
+| `list_approvals()` | Actions waiting for your OK |
+| `answer_approval(id, allow)` | Approve or deny one, **only after you said yes or no out loud** |
+
+Anything a flow wants to send, delete or invite waits for approval, in GP Flow (⚙ Runner) or by voice.
+The app and the runner keep their Inbox copies in sync every 30 seconds while the Inbox is open.
 
 ### Schedules
 Add a **Schedule** trigger and say when in plain words: `every day at 08:00`, `weekdays at 7:30`,

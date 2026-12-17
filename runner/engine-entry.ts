@@ -4,3 +4,5 @@ export { DATA_DIR } from './shim';
 export { runFlow } from '../src/lib/run';
 export { redact } from '../src/lib/vault';
 export { toCron, parseCron, matches, nextRuns, minuteKey } from '../src/lib/schedule';
+export { classifyAI, classifyRules, reload as reloadInbox } from '../src/lib/inbox';
+export { summarize, toText } from '../src/lib/today';

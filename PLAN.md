@@ -69,12 +69,12 @@ or Claude APIs; the AI is local Ollama.
 2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama (done: Chat, AI Agent with read-only tools and a tool-call trace, HTTP, If/else, Set, Notify)
 3. Encrypted vault (AES-GCM, key from the master password) and approval prompts (needed by everything below) (done: PBKDF2-SHA-256 600k + AES-256-GCM vault in browser/Drive/file, {{secret.name}} in HTTP nodes with redaction, approval dialog)
 4. Inbox model: capture box, local AI classifier, daily review screen (done: browser storage + Drive sync, AI sorting with JSON output and rule fallback, dates in words worked out in code)
-5. Google integrations: Tasks and Calendar, then Gmail (read, summarize, draft, approved send), then Docs/Sheets filing (Tasks, Calendar and Gmail nodes built and wired; Docs/Sheets filing and Inbox→Tasks/Calendar filing still to do)
+5. Google integrations: Tasks and Calendar, then Gmail (read, summarize, draft, approved send), then Docs/Sheets filing (Tasks, Calendar and Gmail nodes built and wired; Docs/Sheets filing and Inbox filing to Tasks/Calendar/Ideas sheet/Notes doc built (untested until Google sign-in); Docs/Sheets nodes still to do)
 6. Telegram bot: mobile capture and chat (polling from the runner or Apps Script; token in the vault) (built: browser polling works, Telegram trigger/send nodes, Inbox "Listen on Telegram")
 7. Apps Script cloud runner: export flows (morning digest, triage labels, reminders) for the owner to deploy (templates in apps-script/; export from flows still to do)
 8. Portable runner: schedules, webhooks, run history (built: runner/ on 127.0.0.1:8800 with pairing, approval queue, run history, Schedule trigger; webhooks still to do)
 9. MCP client: Tool node, stdio bridge, starter pack
-10. MCP server: flows as tools, Jarvis integration
+10. MCP server: flows as tools, Jarvis integration (built: /mcp on the runner with inbox_add, list_flows, run_flow, get_today, list_approvals, answer_approval)
 11. Polish: templates, debugger, versions
 
 ## What the owner does
