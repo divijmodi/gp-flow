@@ -44,4 +44,15 @@ export const getInbox = () => call<any[]>('/inbox');
 export const saveSettings = (s: { ollamaUrl?: string; forceCpu?: boolean; model?: string }) => call('/settings', { method: 'PUT', body: JSON.stringify(s) });
 export const approvals = () => call<RunnerApproval[]>('/approvals');
 export const decide = (id: string, allow: boolean) => call(`/approvals/${id}`, { method: 'POST', body: JSON.stringify({ allow }) });
+/** Send audio to the runner, which transcribes it offline with Whisper from the drive. */
+export async function transcribe(audio: Blob, lang = 'auto'): Promise<{ text: string; language: string; seconds: number }> {
+  const tok = localStorage.getItem(TOKEN_KEY);
+  if (!tok) throw new Error('Pair the background runner first (⚙ Runner) to transcribe voice notes.');
+  let r: Response;
+  try { r = await fetch(`${getRunnerUrl()}/transcribe?lang=${encodeURIComponent(lang)}`, { method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/octet-stream' }, body: audio }); }
+  catch { throw new Error(unreachable()); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Runner error ${r.status}`);
+  return j;
+}
 export const runs = () => call<RunRecord[]>('/runs');

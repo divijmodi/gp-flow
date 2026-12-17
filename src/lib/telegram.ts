@@ -36,6 +36,22 @@ function tokenFor(ref?: string): string {
   return t;
 }
 
+/** Download a voice note (or any file) the owner sent, as a Blob. The token never leaves this function. */
+export async function downloadFile(fileId: string, tokenRef?: string, signal?: AbortSignal): Promise<Blob> {
+  const f = await call<{ file_path?: string; file_size?: number }>('getFile', { file_id: fileId }, tokenRef, signal);
+  if (!f.file_path) throw new Error('Telegram did not return the file');
+  if ((f.file_size || 0) > 20e6) throw new Error('Voice note is too large');
+  const token = tokenFor(tokenRef);
+  try {
+    const r = await fetch(`${API}/file/bot${token}/${f.file_path}`, { signal });
+    if (!r.ok) throw new Error(`Telegram file download failed: ${r.status}`);
+    return await r.blob();
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw e;
+    throw new Error(redactToken(e?.message || String(e), token));
+  }
+}
+
 /** Throws a clear error if the bot token is missing or the vault is locked (checked before asking for approval). */
 export function checkToken(tokenRef?: string) { tokenFor(tokenRef); }
 

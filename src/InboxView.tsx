@@ -52,8 +52,21 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
       allow, signal: ac.signal,
       onMessage: async (m) => {
         const text = m.text || m.caption;
-        const reply = text ? await tgCommands.handle(text, activeModelRef.current)
-          : m.voice ? 'Voice notes are not transcribed yet: please send text for now.' : '';
+        let reply = '';
+        if (text) reply = await tgCommands.handle(text, activeModelRef.current);
+        else if (m.voice || (m as any).audio) {
+          // Voice note: download it, transcribe it offline on the runner (Whisper), then treat it as text.
+          try {
+            const audio = await tg.downloadFile((m.voice || (m as any).audio).file_id, undefined, ac.signal);
+            const t = (await rn.transcribe(audio)).text.trim();
+            if (!t) reply = "I couldn't hear any words in that voice note.";
+            else {
+              const it = inbox.add(t, 'voice');
+              inbox.sort(it.id, activeModelRef.current);
+              reply = `🎙 "${t.slice(0, 300)}"\nSaved to Inbox ✓`;
+            }
+          } catch (e: any) { reply = `Couldn't transcribe the voice note: ${(e?.message || e).toString().split('\n')[0]}`; }
+        }
         if (!reply) return;
         // Reply only to the owner's own (allow-listed) chat.
         try { await tg.sendMessage(m.chat.id, reply, undefined, ac.signal); } catch { /* reply is optional */ }

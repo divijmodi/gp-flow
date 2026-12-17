@@ -77,7 +77,9 @@ Items are stored in this browser. When signed in, **Sync with Drive** merges the
 - The **Today overview** node (used by the briefing templates) which reads your Inbox (and Google Tasks/Calendar if you set `google: yes`
   while signed in).
 - **Telegram commands** in your own chat: `/today`, `/add <text>`, `/idea <text>`, `/ask <question>`,
-  `/help`. Plain text is saved to the Inbox. Voice notes aren't transcribed yet.
+  `/help`. Plain text is saved to the Inbox. **Voice notes** are downloaded by the app, transcribed
+  offline on the background runner with the drive's Whisper model (`whisper-small`, CPU, about a minute
+  each), then saved to the Inbox and sorted. The bot replies with what it heard. This needs the runner on and paired.
 - **Activity** (bottom of Daily review): what GP Flow filed or deleted, with **Undo**. Undoing a Google
   task or event deletes it again and asks you first; Ideas sheet rows and Notes doc text are removed by hand.
 

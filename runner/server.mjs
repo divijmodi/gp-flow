@@ -4,6 +4,8 @@
 // - Only the GP Flow sites may call it from a browser (CORS); the Host header must be localhost (no DNS rebinding).
 // - Anything that sends, deletes or invites waits in an approval queue until the owner allows it.
 import http from 'node:http';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -122,6 +124,32 @@ function mergeInbox(items) {
 
 // ---------- http ----------
 function httpErr(status, message) { return Object.assign(new Error(message), { status }); }
+async function readRaw(req, max) {
+  let size = 0; const chunks = [];
+  for await (const c of req) { size += c.length; if (size > max) throw httpErr(413, 'Too large'); chunks.push(c); }
+  return Buffer.concat(chunks);
+}
+
+// ---------- voice notes: Whisper from E:\AI-Companion (offline) ----------
+const PYTHON = process.env.GPFLOW_PYTHON || join(fileURLToPath(new URL('../../AI-Companion/python/python.exe', import.meta.url)));
+const TRANSCRIBE = fileURLToPath(new URL('./transcribe.py', import.meta.url));
+let whisperBusy = Promise.resolve();
+function transcribe(buf, lang = 'auto') {
+  const run = () => new Promise((resolve, reject) => {
+    const tmp = join(DATA_DIR, `voice-${randomBytes(6).toString('hex')}.audio`);
+    writeFileSync(tmp, buf);
+    execFile(PYTHON, ['-I', TRANSCRIBE, tmp, lang], { timeout: 5 * 60_000, windowsHide: true }, (err, stdout) => {
+      try { unlinkSync(tmp); } catch { /* ignore */ }
+      let j = {};
+      try { j = JSON.parse(String(stdout).trim().split('\n').pop() || '{}'); } catch { /* ignore */ }
+      if (j.text !== undefined) return resolve(j);
+      reject(httpErr(500, j.error || (err ? `Whisper failed: ${err.message.split('\n')[0]}` : 'Whisper gave no text')));
+    });
+  });
+  // One at a time: Whisper on CPU is heavy.
+  const p = whisperBusy.then(run, run); whisperBusy = p.catch(() => {}); return p;
+}
+
 async function readBody(req) {
   let size = 0; const chunks = [];
   for await (const c of req) { size += c.length; if (size > 5e6) throw httpErr(413, 'Too large'); chunks.push(c); }
@@ -150,7 +178,7 @@ function answerApproval(id, allow, via = 'app') {
   return true;
 }
 const readRuns = () => (existsSync(RUNS) ? readFileSync(RUNS, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const helpers = { checkToken, listFlows, findFlow, runStored, mergeInbox, readInbox: () => readJson(INBOX, []), requestApproval, listApprovals, answerApproval, readRuns, send, readBody, httpErr };
+const helpers = { transcribe, checkToken, listFlows, findFlow, runStored, mergeInbox, readInbox: () => readJson(INBOX, []), requestApproval, listApprovals, answerApproval, readRuns, send, readBody, httpErr };
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -186,6 +214,12 @@ const server = http.createServer(async (req, res) => {
       const flow = findFlow(m[1]); if (!flow) throw httpErr(404, 'No such flow');
       const b = await readBody(req);
       return send(res, 200, await runStored(flow, String(b.input || '')));
+    }
+    if (p === '/transcribe' && req.method === 'POST') {
+      const buf = await readRaw(req, 25e6);
+      if (buf.length < 100) throw httpErr(400, 'No audio');
+      const lang = /^[a-z]{2}$/.test(url.searchParams.get('lang') || '') ? url.searchParams.get('lang') : 'auto';
+      return send(res, 200, await transcribe(buf, lang));
     }
     if (p === '/inbox' && req.method === 'GET') return send(res, 200, readJson(INBOX, []));
     if (p === '/inbox' && req.method === 'PUT') { const b = await readBody(req); return send(res, 200, { count: mergeInbox(b.items).length }); }
