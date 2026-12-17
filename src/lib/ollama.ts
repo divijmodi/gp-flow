@@ -3,6 +3,27 @@ const KEY = 'rioflow.ollamaUrl';
 export const DEFAULT_OLLAMA = 'http://127.0.0.1:11500';
 export const getOllamaUrl = () => (localStorage.getItem(KEY) || DEFAULT_OLLAMA).replace(/\/+$/, '');
 export const setOllamaUrl = (u: string) => localStorage.setItem(KEY, u.trim());
+const CPU_KEY = 'rioflow.forceCpu';
+/** Force CPU (num_gpu=0): for laptops whose GPU driver crashes Ollama. */
+export const getForceCpu = () => localStorage.getItem(CPU_KEY) === '1';
+export const setForceCpu = (on: boolean) => localStorage.setItem(CPU_KEY, on ? '1' : '0');
+const GPU_CRASH = /CUDA|0xc0000409|llama-server process|ROCm|vulkan/i;
+let onCpuFallback: (() => void) | null = null;
+export const onAutoCpuFallback = (fn: () => void) => { onCpuFallback = fn; };
+
+/** POST /api/chat; if the GPU backend crashes, switch to CPU once and retry. */
+async function post(body: any, signal?: AbortSignal): Promise<Response> {
+  const send = () => {
+    const b = getForceCpu() ? { ...body, options: { ...(body.options || {}), num_gpu: 0 } } : body;
+    return fetch(`${getOllamaUrl()}/api/chat`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  };
+  const r = await send();
+  if (r.status >= 500 && !getForceCpu()) {
+    const t = await r.clone().text();
+    if (GPU_CRASH.test(t)) { setForceCpu(true); onCpuFallback?.(); return send(); }
+  }
+  return r;
+}
 
 export async function listModels(): Promise<string[]> {
   const r = await fetch(`${getOllamaUrl()}/api/tags`);
@@ -16,11 +37,7 @@ export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string }
 export async function chat(model: string, messages: ChatMsg[], signal?: AbortSignal): Promise<string> {
   let r: Response;
   try {
-    r = await fetch(`${getOllamaUrl()}/api/chat`, {
-      method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, stream: false }),
-    });
+    r = await post({ model, messages, stream: false }, signal);
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
     throw new Error(`Cannot reach Ollama at ${getOllamaUrl()} (is it running? is OLLAMA_ORIGINS set?)`);
@@ -39,11 +56,7 @@ export type AgentMsg = { role: 'system' | 'user' | 'assistant' | 'tool'; content
 export async function chatTurn(model: string, messages: AgentMsg[], tools: ToolSpec[], signal?: AbortSignal): Promise<AgentMsg> {
   let r: Response;
   try {
-    r = await fetch(`${getOllamaUrl()}/api/chat`, {
-      method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, tools, stream: false }),
-    });
+    r = await post({ model, messages, tools, stream: false }, signal);
   } catch (e: any) {
     if (e?.name === 'AbortError') throw e;
     throw new Error(`Cannot reach Ollama at ${getOllamaUrl()} (is it running? is OLLAMA_ORIGINS set?)`);

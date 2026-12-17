@@ -49,6 +49,11 @@ function Editor() {
   const [ollamaMsg, setOllamaMsg] = useState('');
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [showSettings, setShowSettings] = useState(false);
+  const [forceCpu, setForceCpuState] = useState(ol.getForceCpu());
+  useEffect(() => ol.onAutoCpuFallback(() => {
+    setForceCpuState(true);
+    toast('The GPU crashed Ollama, so Rio Flow switched to CPU mode (Force CPU). You can change this under AI.');
+  }), []);
 
   const refreshModels = useCallback(async () => {
     try { const m = await ol.listModels(); setModels(m); setOllamaMsg(m.length ? '' : 'Ollama has no chat models'); }
@@ -261,6 +266,10 @@ function Editor() {
               <label>Ollama URL<input value={ollamaUrl} onChange={(e) => setOllamaUrlState(e.target.value)}
                 onBlur={() => { ol.setOllamaUrl(ollamaUrl); refreshModels(); }} /></label>
               <button onClick={() => { ol.setOllamaUrl(ollamaUrl); refreshModels(); }}>Check connection</button>
+              <label className="af-check"><input type="checkbox" checked={forceCpu}
+                onChange={(e) => { ol.setForceCpu(e.target.checked); setForceCpuState(e.target.checked); }} />
+                Force CPU (num_gpu=0): slower, but works on laptops whose graphics driver crashes Ollama.
+                Switched on automatically if a GPU crash is detected.</label>
               {ollamaMsg ? <p className="af-status">{ollamaMsg}</p> : <p className="af-hint">Connected. Models: {models.join(', ')}</p>}
               <p className="af-hint">Ollama runs on this computer; nothing is sent to any cloud AI. For the online site, Ollama's
                 OLLAMA_ORIGINS must include https://divijmodi.github.io (see README).</p>

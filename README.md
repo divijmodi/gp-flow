@@ -34,6 +34,11 @@ flow variables) and shows each tool call it made; it needs a model that supports
 For the online site to reach Ollama, start Ollama with
 `OLLAMA_ORIGINS=http://127.0.0.1:5173,http://localhost:5173,https://divijmodi.github.io`
 (in the AI-Companion start script). Without it Ollama answers 403 to the site.
+The drive's launcher (Start Rio.bat) already sets this.
+
+If the graphics driver crashes Ollama, turn on **Force CPU (num_gpu=0)** under **AI**. Rio Flow also
+switches it on by itself the first time it sees a GPU crash. CPU mode is slower (a 3B model can take
+about a minute for its first reply) but works on any laptop.
 
 ## Owner setup (you do these yourself)
 
