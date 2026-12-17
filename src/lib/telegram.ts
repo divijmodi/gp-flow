@@ -36,6 +36,9 @@ function tokenFor(ref?: string): string {
   return t;
 }
 
+/** Throws a clear error if the bot token is missing or the vault is locked (checked before asking for approval). */
+export function checkToken(tokenRef?: string) { tokenFor(tokenRef); }
+
 /** Remove the token (and anything token-shaped) from text. */
 export function redactToken(text: string, token?: string) {
   let s = vault.redact(text);

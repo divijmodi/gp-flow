@@ -72,6 +72,17 @@ Anything that changes something outside the browser (POST/PUT/PATCH/DELETE reque
 deletes from the vault opens an **Approval needed** dialog. Nothing happens until you click **Allow once**;
 Enter or Esc denies.
 
+### Google, Telegram and Apps Script
+- **Google nodes** (List/Create task, List/Create event, Search/Read email, Create/Send draft) ask for
+  Google sign-in the first time and only the permission each needs. Sending a draft and creating an event
+  with guests always open an approval first. Enable the Tasks, Calendar and Gmail APIs in your Google Cloud
+  project and add their scopes to the consent screen (see INTEGRATION.md).
+- **Telegram:** create a bot with @BotFather, then add its token to the **Vault** as `telegram_bot_token`
+  (you paste it yourself). In **Inbox**, enter your own chat ID (from @userinfobot) and press
+  **Listen on Telegram**: messages you send the bot land in the Inbox, get sorted, and the bot answers
+  "Saved to Inbox ✓" only in your chat. This needs the tab open and the vault unlocked.
+- **Apps Script** (free, runs on Google even when the laptop is off): see `apps-script/DEPLOY.md`.
+
 ## Owner setup (you do these yourself)
 
 ### 1. Google Cloud OAuth client (in the dedicated project Google account)

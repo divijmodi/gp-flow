@@ -1,10 +1,12 @@
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
+import { GOOGLE_NODE_KINDS, googleNodeTypes } from './googleNodes';
+import { TELEGRAM_KINDS, telegramNodeTypes } from './telegramNodes';
 
 export type RunState = 'running' | 'ok' | 'error' | 'skipped';
 export type AFData = { label: string; config?: Record<string, string>; run?: RunState };
 export type AFNode = Node<AFData>;
 
-export const NODE_KINDS = {
+const BASE_KINDS = {
   manualTrigger: { title: 'Manual trigger', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { input: '' } },
   chat: { title: 'Chat (Ollama)', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: '', prompt: '{{input}}' } },
   agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are Rio, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, http_get, get_variable, list_variables', maxSteps: '6' } },
@@ -14,10 +16,14 @@ export const NODE_KINDS = {
   notify: { title: 'Notify', group: 'Output', color: '#c62828', inputs: true, defaults: { message: '{{input}}' } },
 } as const;
 
-export type NodeKind = keyof typeof NODE_KINDS;
+/** Every node the palette offers: the built-in ones, Google (phase 5) and Telegram (phase 6). */
+export const NODE_KINDS = { ...BASE_KINDS, ...TELEGRAM_KINDS, ...GOOGLE_NODE_KINDS };
 
-function makeNode(kind: NodeKind) {
-  const spec = NODE_KINDS[kind];
+export type NodeKind = keyof typeof NODE_KINDS;
+type BaseKind = keyof typeof BASE_KINDS;
+
+function makeNode(kind: BaseKind) {
+  const spec = BASE_KINDS[kind];
   return function AFNodeView({ data, selected }: NodeProps<AFNode>) {
     return (
       <div className={'af-node' + (selected ? ' selected' : '') + (data.run ? ' run-' + data.run : '')} style={{ borderTopColor: spec.color }}>
@@ -38,6 +44,8 @@ function makeNode(kind: NodeKind) {
   };
 }
 
-export const nodeTypes = Object.fromEntries(
-  (Object.keys(NODE_KINDS) as NodeKind[]).map((k) => [k, makeNode(k)]),
-);
+export const nodeTypes = {
+  ...Object.fromEntries((Object.keys(BASE_KINDS) as BaseKind[]).map((k) => [k, makeNode(k)])),
+  ...telegramNodeTypes,
+  ...googleNodeTypes,
+};

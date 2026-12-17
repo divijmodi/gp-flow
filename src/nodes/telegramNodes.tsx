@@ -66,6 +66,7 @@ export async function runTelegramNode(node: AFNode, cfg: Record<string, string>,
       if (!/^-?\d+$/.test(chatId)) throw new Error('Set a numeric chat ID (or put a Telegram trigger before this node)');
       const text = T(cfg.text || '{{input}}');
       if (!text.trim()) throw new Error('Nothing to send');
+      tg.checkToken(tokenRef);
       const owner = tg.parseAllowList(cfg.ownerChatIds).has(chatId);
       if (!owner || !tg.isChatApproved(chatId)) {
         const ok = await ctx.approve({

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as inbox from './lib/inbox';
 import * as g from './lib/google';
+import * as tg from './lib/telegram';
+import * as vault from './lib/vault';
 import type { Approval } from './lib/run';
 import type { InboxItem, Kind } from './lib/inbox';
 
@@ -14,6 +16,35 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
   const [filter, setFilter] = useState<Kind | 'all' | 'done'>('all');
   const [model, setModelState] = useState(localStorage.getItem(MODEL_KEY) || '');
   const [syncMsg, setSyncMsg] = useState('');
+
+  // ---- Telegram capture: messages from the owner's own chat go into the Inbox ----
+  const [tgChat, setTgChat] = useState(localStorage.getItem('rioflow.tgOwnerChat') || '');
+  const [listening, setListening] = useState(false);
+  const [tgMsg, setTgMsg] = useState('');
+  const tgAbort = useRef<AbortController | null>(null);
+  const stopListening = (why = '') => { tgAbort.current?.abort(); tgAbort.current = null; setListening(false); setTgMsg(why); };
+  useEffect(() => () => tgAbort.current?.abort(), []);
+  useEffect(() => vault.onVaultChange(() => { if (!vault.isUnlocked() && tgAbort.current) stopListening('Stopped: the vault was locked.'); }), []);
+  const startListening = () => {
+    const allow = tg.parseAllowList(tgChat);
+    if (!allow.size) return setTgMsg('Enter your Telegram chat ID first (a number; ask @userinfobot).');
+    if (!vault.isUnlocked()) return setTgMsg('Unlock the vault first (it holds the bot token "telegram_bot_token").');
+    localStorage.setItem('rioflow.tgOwnerChat', tgChat.trim());
+    const ac = new AbortController(); tgAbort.current = ac;
+    setListening(true); setTgMsg('Listening. Messages you send to your bot appear here.');
+    tg.poll({
+      allow, signal: ac.signal,
+      onMessage: async (m) => {
+        const text = m.text || m.caption; if (!text) return;
+        const it = inbox.add(text, 'telegram');
+        inbox.sort(it.id, activeModelRef.current);
+        // Reply only to the owner's own (allow-listed) chat.
+        try { await tg.sendMessage(m.chat.id, 'Saved to Inbox ✓', undefined, ac.signal); } catch { /* reply is optional */ }
+      },
+      onIgnored: () => setTgMsg('A message from a chat that is not yours was ignored.'),
+      onError: (msg) => setTgMsg(msg), // already redacted
+    });
+  };
   const setModel = (m: string) => { setModelState(m); localStorage.setItem(MODEL_KEY, m); };
   // Default: a small qwen model if present (fast on CPU), else the first one.
   useEffect(() => {
@@ -22,6 +53,7 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
   // A typed model name is used even when the list could not be loaded.
   const activeModel = models.includes(model) || (!models.length && model.trim()) ? model.trim() : null;
   useEffect(() => { if (activeModel) inbox.sortWaiting(activeModel); }, [activeModel]);
+  const activeModelRef = useRef(activeModel); activeModelRef.current = activeModel;
 
   const capture = () => {
     const t = text.trim(); if (!t) return;
@@ -63,6 +95,15 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
         <span className="af-spacer" />
         {signedIn ? <button onClick={sync}>Sync with Drive</button> : <span className="af-hint">Stored in this browser. Sign in to sync with Drive.</span>}
         {syncMsg && <span className="af-hint">{syncMsg}</span>}
+      </div>
+      <div className="ib-capture-row ib-tg">
+        <span className="af-hint">Telegram</span>
+        <input value={tgChat} placeholder="Your chat ID" aria-label="Your Telegram chat ID" disabled={listening}
+          onChange={(e) => setTgChat(e.target.value)} />
+        {listening
+          ? <button className="on" onClick={() => stopListening('Stopped listening.')}>■ Stop listening</button>
+          : <button onClick={startListening}>Listen on Telegram</button>}
+        {tgMsg && <span className="af-hint">{tgMsg}</span>}
       </div>
     </div>
   );

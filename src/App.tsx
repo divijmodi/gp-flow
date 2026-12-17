@@ -12,6 +12,8 @@ import * as vault from './lib/vault';
 import { useApproval } from './Approval';
 import { VaultPanel } from './VaultPanel';
 import { InboxView } from './InboxView';
+import { forgetGoogleTokens } from './lib/google/auth';
+import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
 
 const DND_TYPE = 'application/x-rioflow-node';
@@ -259,7 +261,7 @@ function Editor() {
             </button>
             <button onClick={() => run('Listing', async () => setFiles(await g.listWorkflows()))}>Open from Drive</button>
             </>}
-            <button onClick={() => { g.signOut(); setSignedIn(false); setFiles(null); }}>Sign out</button>
+            <button onClick={() => { g.signOut(); forgetGoogleTokens(); setSignedIn(false); setFiles(null); }}>Sign out</button>
           </>
         )}
         {status && <span className="af-status">{status}</span>}
@@ -347,6 +349,8 @@ function Editor() {
               })}
               <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
                 {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}
+                {isTelegramKind(selected.type) && ` ${TELEGRAM_HINTS[selected.type]}`}
+                {NODE_KINDS[selected.type as NodeKind]?.group === 'Google' && ' Google nodes ask you to sign in with Google the first time and request only the permission they need. Sending email and invites with guests always asks you first.'}
                 {selected.type === 'httpRequest' && ' Secrets from the vault: {{secret.name}} (you are asked before one is sent).'}
                 {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
               {results[selected.id] && (

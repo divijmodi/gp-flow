@@ -4,6 +4,10 @@ import type { AFNode } from '../nodes/types';
 import { chat, chatTurn, type AgentMsg } from './ollama';
 import { TOOLS } from './tools';
 import * as vault from './vault';
+import { isGoogleNode, runGoogleNode } from '../nodes/googleNodes';
+import { runTelegramNode } from '../nodes/telegramNodes';
+
+const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigger';
 
 export type Approval = { title: string; detail: string; danger?: boolean };
 export type TraceStep = { kind: 'thought' | 'call' | 'result' | 'error'; text: string };
@@ -61,8 +65,8 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
   edges.forEach((e) => incoming.set(e.target, [...(incoming.get(e.target) || []), e]));
   // Order: Kahn topological sort over nodes reachable from triggers.
   const reach = new Set<string>();
-  const stack = nodes.filter((n) => n.type === 'manualTrigger').map((n) => n.id);
-  if (!stack.length) throw new Error('Add a Manual trigger node to start the flow.');
+  const stack = nodes.filter((n) => isTrigger(n.type)).map((n) => n.id);
+  if (!stack.length) throw new Error('Add a Manual or Telegram trigger node to start the flow.');
   while (stack.length) {
     const id = stack.pop()!; if (reach.has(id)) continue; reach.add(id);
     edges.forEach((e) => { if (e.source === id) stack.push(e.target); });
@@ -88,8 +92,8 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
       const r = results.get(e.source);
       return r?.status === 'ok' && (!r.branch || (e.sourceHandle ?? 'true') === r.branch);
     });
-    if (node.type !== 'manualTrigger' && !live.length) { const r: NodeResult = { status: 'skipped' }; results.set(id, r); ctx.onNode(id, r); continue; }
-    const input = node.type === 'manualTrigger' ? startInput : live.map((e) => results.get(e.source)!.output ?? '').join('\n\n');
+    if (!isTrigger(node.type) && !live.length) { const r: NodeResult = { status: 'skipped' }; results.set(id, r); ctx.onNode(id, r); continue; }
+    const input = isTrigger(node.type) ? startInput : live.map((e) => results.get(e.source)!.output ?? '').join('\n\n');
     ctx.onNode(id, { status: 'running' });
     const t0 = performance.now();
     let r: NodeResult;
@@ -111,6 +115,9 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
 
 async function runNode(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx): Promise<Partial<NodeResult>> {
   const T = (s: string) => template(s, input, vars);
+  if (isGoogleNode(node.type)) return runGoogleNode(node.type, cfg, T, ctx);
+  const tgr = await runTelegramNode(node, cfg, input, vars, ctx);
+  if (tgr) return tgr;
   switch (node.type) {
     case 'manualTrigger':
       return { output: T(cfg.input || '') || input };
