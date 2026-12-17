@@ -1,0 +1,55 @@
+# AgentFlow: plan
+
+A free, n8n-style visual builder for AI agents and automations. It is a helper project
+to the portable offline assistant in `E:\AI-Companion` (a separate build).
+
+## Hard rules (from the owner)
+1. **Free only.** No paid AI APIs (no OpenAI, Gemini or Claude API keys or credits). The AI is local Ollama.
+2. **Secrets belong to the owner alone.** Never commit, log, print, upload or send credentials, tokens,
+   passwords, OAuth secrets or API keys anywhere: not to GitHub, not in chat, not to any third-party
+   service. Secrets live only (a) encrypted on E:, or (b) encrypted (AES-GCM, key from the
+   owner's master password) in the project Google Drive. The owner types every password and
+   approves every Google or GitHub consent screen themselves.
+3. **No laptop dependency.** Nothing installed on, or written to, C: or D: of any laptop. Code,
+   tools, caches and temp files stay on E:; data syncs to the dedicated project Google account's Drive.
+4. **Local only by default.** Services bind to 127.0.0.1. The public repo holds only code.
+
+## Architecture
+- **Editor:** a static web app on GitHub Pages (React + React Flow, Vite, TypeScript), deployed by GitHub Actions.
+- **Sign-in and storage:** Google Identity Services and the Drive API, `drive.file` scope, using the
+  dedicated project account. Stores workflows, versions, run logs and the encrypted credentials vault.
+- **Runner** (`E:\AgentFlow\runner`, portable Node.js on E:): runs flows, schedules (node-cron) and
+  webhooks, and hosts an MCP bridge (stdio ⇄ HTTP). Listens on 127.0.0.1:8800 and accepts only the
+  owner's GitHub Pages origin plus a pairing code.
+- **AI:** Ollama from `E:\AI-Companion` at 127.0.0.1:11500. Set OLLAMA_ORIGINS to the Pages origin.
+
+## MCP
+- **Client:** an "MCP Tool" node; remote servers over Streamable HTTP; local stdio servers through the runner bridge.
+  Starter pack of free, open-source servers: filesystem (limited to allowed folders on E:), fetch, memory,
+  Playwright browser, SQLite, git/GitHub, Google Drive, time, sequential-thinking.
+- **Server:** publish any workflow as an MCP tool so Jarvis, Flowise and AnythingLLM can call it.
+
+## Node types
+- **Triggers:** Manual, Schedule, Webhook, File changed, Voice command (Jarvis), Drive new file
+- **AI:** Chat, AI Agent (tools + memory), Summarize, Classify, Extract JSON, Embeddings, Document Q&A
+- **Tools:** MCP Tool, HTTP request, Code (sandboxed JS), Run Python (runner)
+- **Logic:** If/Switch, Loop, Merge, Wait, Set, Error handler
+- **Data:** Google Drive, Google Sheets, CSV/JSON, SQLite, Templates
+- **Output:** Speak (Piper), Notify, Write file, Send to Jarvis
+
+## Features
+Live debugging (per-node input and output, rerun from a node), agent chat panel with a tool-call trace,
+templates, an encrypted credentials vault, version history and run history in Drive, JSON import and export,
+and approval prompts before any action that changes something (file writes, code, browser clicks).
+
+## Phases
+1. Repo, Pages deploy, canvas, Google sign-in, save and load in Drive
+2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama
+3. Portable runner: schedules, webhooks, run history
+4. MCP client: Tool node, stdio bridge, starter pack
+5. MCP server: flows as tools, Jarvis integration
+6. Polish: templates, vault, debugger, versions
+
+## What the owner does
+Create the GitHub repo, create the Google Cloud project (OAuth Client ID) in the project account,
+and do all sign-ins and consents. The Client ID is public by design; any client secret is never used in the browser.

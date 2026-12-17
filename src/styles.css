@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; font-family: system-ui, sans-serif; font-size: 14px; color: #222; }
+.af-app { display: flex; flex-direction: column; height: 100%; }
+.af-bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; background: #fafafa; flex-wrap: wrap; }
+.af-name { width: 200px; }
+.af-spacer { flex: 1; }
+.af-hint { color: #777; font-size: 12px; }
+.af-status { color: #b26a00; font-size: 12px; }
+button, .af-btn { padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff; cursor: pointer; font: inherit; }
+button:hover, .af-btn:hover { background: #f0f0f0; }
+.af-main { flex: 1; display: flex; min-height: 0; }
+.af-palette, .af-inspector { width: 220px; padding: 10px; border-right: 1px solid #ddd; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.af-inspector { border-right: 0; border-left: 1px solid #ddd; width: 260px; }
+.af-palette button { text-align: left; border-left: 4px solid; }
+.af-palette small { display: block; color: #888; font-size: 11px; }
+.af-inspector label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #555; }
+.af-inspector input, .af-inspector textarea { font: inherit; padding: 4px; }
+.af-inspector button { text-align: left; }
+h3 { margin: 0 0 4px; font-size: 13px; }
+.af-canvas { flex: 1; }
+.af-node { background: #fff; border: 1px solid #bbb; border-top: 4px solid; border-radius: 6px; padding: 6px 12px; min-width: 140px; }
+.af-node.selected { box-shadow: 0 0 0 2px #1976d2; }
+.af-node-group { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
+.af-node-label { font-weight: 600; }

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.npm-cache/
+.tmp/
+tools/
+*.log
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.local
+rclone.conf
+*rclone*.conf
+vault*.json
+*.vault
+*.vault.json
+secrets/
+*.pem
+*.key
+client_secret*.json
+credentials*.json
+token*.json
+*.tsbuildinfo
