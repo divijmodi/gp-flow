@@ -1,0 +1,135 @@
+// In-browser flow runner (Phase 2). Runs nodes in dependency order from trigger nodes.
+import type { Edge } from '@xyflow/react';
+import type { AFNode } from '../nodes/types';
+import { chat } from './ollama';
+
+export type NodeResult = { status: 'ok' | 'error' | 'skipped'; output?: string; error?: string; ms?: number; branch?: string };
+export type RunCtx = {
+  signal: AbortSignal;
+  onNode: (id: string, r: NodeResult | { status: 'running' }) => void;
+  approve: (what: string) => Promise<boolean>;
+  notify: (msg: string) => void;
+};
+
+/** Replace {{input}} and {{vars.name}}. Plain text substitution only; nothing is evaluated. */
+export function template(s: string, input: string, vars: Record<string, string>) {
+  return (s || '').replace(/\{\{\s*(input|vars\.([\w-]+))\s*\}\}/g, (_m, all, v) => (all === 'input' ? input : vars[v] ?? ''));
+}
+
+/** Safe condition mini-language: "contains: x", "equals: x", "starts with: x", "matches: regex", "not empty", "empty", "> n", "< n". */
+export function evalCondition(cond: string, input: string): boolean {
+  const c = cond.trim();
+  const m = c.match(/^(contains|equals|starts with|ends with|matches|not contains)\s*:\s*([\s\S]*)$/i);
+  const t = input.trim();
+  if (m) {
+    const op = m[1].toLowerCase(), v = m[2].trim();
+    if (op === 'contains') return t.toLowerCase().includes(v.toLowerCase());
+    if (op === 'not contains') return !t.toLowerCase().includes(v.toLowerCase());
+    if (op === 'equals') return t.toLowerCase() === v.toLowerCase();
+    if (op === 'starts with') return t.toLowerCase().startsWith(v.toLowerCase());
+    if (op === 'ends with') return t.toLowerCase().endsWith(v.toLowerCase());
+    if (op === 'matches') { try { return new RegExp(v, 'i').test(t); } catch { throw new Error('Bad regex in condition'); } }
+  }
+  if (/^not empty$/i.test(c)) return t.length > 0;
+  if (/^empty$/i.test(c)) return t.length === 0;
+  const n = c.match(/^(>=|<=|>|<)\s*(-?\d+(\.\d+)?)$/);
+  if (n) {
+    const x = parseFloat(t); if (isNaN(x)) return false;
+    const y = parseFloat(n[2]);
+    return n[1] === '>' ? x > y : n[1] === '<' ? x < y : n[1] === '>=' ? x >= y : x <= y;
+  }
+  throw new Error(`Unknown condition "${c}". Use e.g. "contains: yes", "equals: done", "not empty", "> 5".`);
+}
+
+export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, startInput = '') {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const incoming = new Map<string, Edge[]>();
+  edges.forEach((e) => incoming.set(e.target, [...(incoming.get(e.target) || []), e]));
+  // Order: Kahn topological sort over nodes reachable from triggers.
+  const reach = new Set<string>();
+  const stack = nodes.filter((n) => n.type === 'manualTrigger').map((n) => n.id);
+  if (!stack.length) throw new Error('Add a Manual trigger node to start the flow.');
+  while (stack.length) {
+    const id = stack.pop()!; if (reach.has(id)) continue; reach.add(id);
+    edges.forEach((e) => { if (e.source === id) stack.push(e.target); });
+  }
+  const indeg = new Map<string, number>();
+  reach.forEach((id) => indeg.set(id, (incoming.get(id) || []).filter((e) => reach.has(e.source)).length));
+  const queue = [...reach].filter((id) => indeg.get(id) === 0);
+  const order: string[] = [];
+  while (queue.length) {
+    const id = queue.shift()!; order.push(id);
+    edges.forEach((e) => { if (e.source === id && reach.has(e.target)) { indeg.set(e.target, indeg.get(e.target)! - 1); if (indeg.get(e.target) === 0) queue.push(e.target); } });
+  }
+
+  const results = new Map<string, NodeResult>();
+  const vars: Record<string, string> = {};
+  for (const id of order) {
+    if (ctx.signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    const node = byId.get(id)!;
+    const cfg = node.data.config || {};
+    const ins = (incoming.get(id) || []).filter((e) => reach.has(e.source));
+    // An input edge is live if its source ran ok and (for If/else) took this branch.
+    const live = ins.filter((e) => {
+      const r = results.get(e.source);
+      return r?.status === 'ok' && (!r.branch || (e.sourceHandle ?? 'true') === r.branch);
+    });
+    if (node.type !== 'manualTrigger' && !live.length) { const r: NodeResult = { status: 'skipped' }; results.set(id, r); ctx.onNode(id, r); continue; }
+    const input = node.type === 'manualTrigger' ? startInput : live.map((e) => results.get(e.source)!.output ?? '').join('\n\n');
+    ctx.onNode(id, { status: 'running' });
+    const t0 = performance.now();
+    let r: NodeResult;
+    try {
+      r = { status: 'ok', ...(await runNode(node, cfg, input, vars, ctx)) };
+    } catch (e: any) {
+      if (e?.name === 'AbortError') throw e;
+      r = { status: 'error', error: e?.message || String(e) };
+    }
+    r.ms = Math.round(performance.now() - t0);
+    results.set(id, r); ctx.onNode(id, r);
+  }
+  return results;
+}
+
+async function runNode(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx): Promise<Partial<NodeResult>> {
+  const T = (s: string) => template(s, input, vars);
+  switch (node.type) {
+    case 'manualTrigger':
+      return { output: T(cfg.input || '') || input };
+    case 'chat': {
+      if (!cfg.model) throw new Error('Pick a model');
+      const prompt = T(cfg.prompt || '{{input}}');
+      const msgs = [
+        ...(cfg.system ? [{ role: 'system' as const, content: T(cfg.system) }] : []),
+        { role: 'user' as const, content: prompt },
+      ];
+      return { output: await chat(cfg.model, msgs, ctx.signal) };
+    }
+    case 'httpRequest': {
+      const method = (cfg.method || 'GET').toUpperCase();
+      const url = T(cfg.url);
+      if (!/^https?:\/\//i.test(url)) throw new Error('URL must start with http:// or https://');
+      if (method !== 'GET' && method !== 'HEAD' && !(await ctx.approve(`${method} request to ${url}`)))
+        throw new Error('Not approved');
+      const res = await fetch(url, { method, signal: ctx.signal, ...(method !== 'GET' && method !== 'HEAD' && cfg.body ? { body: T(cfg.body) } : {}) });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+      return { output: text };
+    }
+    case 'ifElse': {
+      const ok = evalCondition(cfg.condition || 'not empty', input);
+      return { output: input, branch: ok ? 'true' : 'false' };
+    }
+    case 'set': {
+      if (cfg.key) vars[cfg.key] = T(cfg.value);
+      return { output: cfg.key ? input : T(cfg.value) };
+    }
+    case 'notify': {
+      const msg = T(cfg.message || '{{input}}');
+      ctx.notify(msg);
+      return { output: msg };
+    }
+    default:
+      throw new Error(`Node type "${node.type}" cannot run yet`);
+  }
+}

@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, useReactFlow,
   SelectionMode, type Connection, type Edge, type IsValidConnection,
 } from '@xyflow/react';
 import { NODE_KINDS, nodeTypes, type AFNode, type NodeKind } from './nodes/types';
 import * as g from './lib/google';
+import * as ol from './lib/ollama';
+import { runFlow, type NodeResult } from './lib/run';
 
 const DND_TYPE = 'application/x-rioflow-node';
 
@@ -37,6 +39,55 @@ function Editor() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const selectedNodes = nodes.filter((n) => n.selected);
   const selected = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
+
+  // ---- Phase 2: run with local Ollama ----
+  const [results, setResults] = useState<Record<string, NodeResult>>({});
+  const [running, setRunning] = useState<AbortController | null>(null);
+  const [models, setModels] = useState<string[]>([]);
+  const [ollamaUrl, setOllamaUrlState] = useState(ol.getOllamaUrl());
+  const [ollamaMsg, setOllamaMsg] = useState('');
+  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const [showSettings, setShowSettings] = useState(false);
+
+  const refreshModels = useCallback(async () => {
+    try { const m = await ol.listModels(); setModels(m); setOllamaMsg(m.length ? '' : 'Ollama has no chat models'); }
+    catch (e: any) { setModels([]); setOllamaMsg(e?.message || String(e)); }
+  }, []);
+  useEffect(() => { refreshModels(); }, [refreshModels, ollamaUrl]);
+
+  const setRunState = (id: string, run?: AFNode['data']['run']) =>
+    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, run } } : n)));
+
+  const toast = (text: string) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 8000);
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('Rio Flow', { body: text.slice(0, 200) });
+  };
+
+  const runAll = async () => {
+    if (running) return;
+    const ac = new AbortController();
+    setRunning(ac); setResults({}); setStatus('Running…');
+    setNodes((ns) => ns.map((n) => ({ ...n, data: { ...n.data, run: undefined } })));
+    try {
+      const res = await runFlow(nodes, edges, {
+        signal: ac.signal,
+        onNode: (id, r) => {
+          setRunState(id, r.status);
+          if (r.status !== 'running') setResults((x) => ({ ...x, [id]: r as NodeResult }));
+        },
+        // Approval prompt before anything that changes something outside the browser.
+        approve: async (what) => window.confirm(`Rio Flow wants to do this:\n\n${what}\n\nAllow?`),
+        notify: toast,
+      });
+      const errs = [...res.values()].filter((r) => r.status === 'error').length;
+      setStatus(errs ? `Run finished with ${errs} error(s)` : 'Run finished');
+    } catch (e: any) {
+      setStatus(e?.name === 'AbortError' ? 'Stopped' : e?.message || String(e));
+      setNodes((ns) => ns.map((n) => (n.data.run === 'running' ? { ...n, data: { ...n.data, run: undefined } } : n)));
+    } finally { setRunning(null); }
+  };
 
   const onConnect = useCallback((c: Connection) => setEdges((es) => addEdge(c, es)), [setEdges]);
 
@@ -132,7 +183,7 @@ function Editor() {
     try { await fn(); setStatus(''); } catch (e: any) { setStatus(e?.message || String(e)); }
   };
 
-  const doc = () => ({ format: FORMAT, name, nodes: nodes.map(({ selected, dragging, measured, ...n }: any) => n), edges });
+  const doc = () => ({ format: FORMAT, name, nodes: nodes.map(({ selected, dragging, measured, ...n }: any) => ({ ...n, data: { ...n.data, run: undefined } })), edges });
 
   const open = (d: any, id?: string) => {
     if (d?.format !== FORMAT && !LEGACY_FORMATS.includes(d?.format)) throw new Error('Not a Rio Flow workflow');
@@ -158,6 +209,13 @@ function Editor() {
         <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
           title="Drag on the canvas to box-select (Shift+drag works anytime)">Box select</button>
         <button onClick={deleteSelected} disabled={!selectedNodes.length && !edges.some((e) => e.selected)}>Delete selected</button>
+        {running ? (
+          <button className="af-primary" onClick={() => running.abort()}>■ Stop</button>
+        ) : (
+          <button className="af-primary" onClick={runAll} title="Run from the Manual trigger">▶ Run</button>
+        )}
+        <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}
+          title="Local AI settings">AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
         <span className="af-spacer" />
         {!g.hasClientId() ? (
           <span className="af-hint">Drive off: add VITE_GOOGLE_CLIENT_ID (see README)</span>
@@ -196,7 +254,20 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {files ? (
+          {showSettings ? (
+            <>
+              <h3>Local AI (Ollama)</h3>
+              <label>Ollama URL<input value={ollamaUrl} onChange={(e) => setOllamaUrlState(e.target.value)}
+                onBlur={() => { ol.setOllamaUrl(ollamaUrl); refreshModels(); }} /></label>
+              <button onClick={() => { ol.setOllamaUrl(ollamaUrl); refreshModels(); }}>Check connection</button>
+              {ollamaMsg ? <p className="af-status">{ollamaMsg}</p> : <p className="af-hint">Connected. Models: {models.join(', ')}</p>}
+              <p className="af-hint">Ollama runs on this computer; nothing is sent to any cloud AI. For the online site, Ollama's
+                OLLAMA_ORIGINS must include https://divijmodi.github.io (see README).</p>
+              {'Notification' in window && Notification.permission === 'default' && (
+                <button onClick={() => Notification.requestPermission()}>Allow desktop notifications</button>)}
+              <button onClick={() => setShowSettings(false)}>Close</button>
+            </>
+          ) : files ? (
             <>
               <h3>Drive: Rio Flow/</h3>
               {files.length === 0 && <p>No workflows yet.</p>}
@@ -211,21 +282,57 @@ function Editor() {
             <>
               <h3>{NODE_KINDS[selected.type as NodeKind]?.title}</h3>
               <label>Label<input value={selected.data.label} onChange={(e) => updateSelected({ label: e.target.value })} /></label>
-              {Object.entries(selected.data.config || {}).map(([k, v]) => (
-                <label key={k}>{k}
-                  <textarea rows={k === 'prompt' ? 4 : 1} value={v}
-                    onChange={(e) => updateSelected({ config: { ...selected.data.config, [k]: e.target.value } })} />
-                </label>
-              ))}
-              <p className="af-hint">Running nodes comes in Phase 2.</p>
+              {Object.entries({ ...(NODE_KINDS[selected.type as NodeKind]?.defaults || {}), ...(selected.data.config || {}) }).map(([k, v]) => {
+                const set = (val: string) => updateSelected({ config: { ...selected.data.config, [k]: val } });
+                return (
+                  <label key={k}>{FIELD_LABELS[k] || k}
+                    {k === 'model' ? (
+                      <select value={v} onChange={(e) => set(e.target.value)}>
+                        <option value="">Pick a model…</option>
+                        {[...new Set([...models, ...(v ? [v] : [])])].map((m) => <option key={m}>{m}</option>)}
+                      </select>
+                    ) : k === 'method' ? (
+                      <select value={v} onChange={(e) => set(e.target.value)}>
+                        {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
+                      </select>
+                    ) : (
+                      <textarea rows={['prompt', 'system', 'body', 'input'].includes(k) ? 4 : 1} value={v} onChange={(e) => set(e.target.value)} />
+                    )}
+                  </label>
+                );
+              })}
+              <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
+                {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}</p>
+              {results[selected.id] && (
+                <div className={'af-output ' + results[selected.id].status}>
+                  <h3>Output · {results[selected.id].status}{results[selected.id].ms != null && ` · ${results[selected.id].ms} ms`}
+                    {results[selected.id].branch && ` · branch: ${results[selected.id].branch}`}</h3>
+                  <pre>{results[selected.id].error || results[selected.id].output || '(empty)'}</pre>
+                </div>
+              )}
             </>
           ) : selectedNodes.length > 1 ? (
             <p className="af-hint">{selectedNodes.length} nodes selected. Drag any of them to move all; Delete removes them.</p>
           ) : (
-            <p className="af-hint">Drag a node from the left (or click it) onto the canvas. Drop a workflow .json on the page to import. Select a node to edit it. Drag between handles to connect. Delete key removes.</p>
+            <>{Object.keys(results).length > 0 && (
+              <div className="af-output"><h3>Last run</h3>
+                {nodes.filter((n) => results[n.id]).map((n) => (
+                  <button key={n.id} onClick={() => setNodes((ns) => ns.map((x) => ({ ...x, selected: x.id === n.id })))}>
+                    <span className={'af-run-dot ' + results[n.id].status} /> {n.data.label} <small>{results[n.id].status}</small>
+                  </button>))}
+              </div>)}
+            <p className="af-hint">Drag a node from the left (or click it) onto the canvas. Drop a workflow .json on the page to import. Select a node to edit it. Drag between handles to connect. Delete key removes. Press ▶ Run to run the flow; click a node to see its output.</p></>
           )}
         </aside>
+      </div>
+      <div className="af-toasts">{toasts.map((t) => (
+        <div key={t.id} className="af-toast" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>{t.text}</div>))}
       </div>
     </div>
   );
 }
+
+const FIELD_LABELS: Record<string, string> = {
+  input: 'Start text', model: 'Model', system: 'System instructions', prompt: 'Prompt',
+  method: 'Method', url: 'URL', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
+};
