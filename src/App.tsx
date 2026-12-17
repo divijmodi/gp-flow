@@ -14,6 +14,7 @@ import { VaultPanel } from './VaultPanel';
 import { InboxView } from './InboxView';
 import { RunnerPanel } from './RunnerPanel';
 import * as rn from './lib/runner';
+import { nextRuns } from './lib/schedule';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
@@ -371,6 +372,7 @@ function Editor() {
               })}
               <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
                 {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}
+                {selected.type === 'schedule' && <SchedulePreview when={selected.data.config?.when || ''} enabled={selected.data.config?.enabled !== 'no'} />}
                 {isTelegramKind(selected.type) && ` ${TELEGRAM_HINTS[selected.type]}`}
                 {NODE_KINDS[selected.type as NodeKind]?.group === 'Google' && ' Google nodes ask you to sign in with Google the first time and request only the permission they need. Sending email and invites with guests always asks you first.'}
                 {selected.type === 'httpRequest' && ' Secrets from the vault: {{secret.name}} (you are asked before one is sent).'}
@@ -413,7 +415,20 @@ function Editor() {
   );
 }
 
+function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) {
+  let body: React.ReactNode;
+  try {
+    const next = nextRuns(when, 3);
+    body = <>Next runs: {next.map((d) => d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })).join(' · ')}</>;
+  } catch (e: any) { body = <span className="af-status">{e?.message || String(e)}</span>; }
+  return (
+    <span className="af-sched"> {body}. {enabled ? '' : 'Turned off (enabled: no). '}
+      Schedules run only on the background runner: send this flow there with ⚙ Runner, and keep the runner on.
+      Examples: "every day at 08:00", "weekdays at 7:30", "mon, wed at 6pm", "every 15 minutes", or cron "0 8 * * 1-5".</span>
+  );
+}
+
 const FIELD_LABELS: Record<string, string> = {
-  input: 'Start text', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
+  input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

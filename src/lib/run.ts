@@ -7,7 +7,7 @@ import * as vault from './vault';
 import { isGoogleNode, runGoogleNode } from '../nodes/googleNodes';
 import { runTelegramNode } from '../nodes/telegramNodes';
 
-const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigger';
+const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigger' || t === 'schedule';
 
 export type Approval = { title: string; detail: string; danger?: boolean };
 export type TraceStep = { kind: 'thought' | 'call' | 'result' | 'error'; text: string };
@@ -120,6 +120,7 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
   const tgr = await runTelegramNode(node, cfg, input, vars, ctx);
   if (tgr) return tgr;
   switch (node.type) {
+    case 'schedule': // In the browser a Schedule trigger runs like a manual one; the runner fires it on time.
     case 'manualTrigger':
       // Input given to the run (runner, MCP) wins over the start text typed in the node.
       return { output: input || T(cfg.input || '') };

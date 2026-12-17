@@ -3,3 +3,4 @@ import './shim';
 export { DATA_DIR } from './shim';
 export { runFlow } from '../src/lib/run';
 export { redact } from '../src/lib/vault';
+export { toCron, parseCron, matches, nextRuns, minuteKey } from '../src/lib/schedule';

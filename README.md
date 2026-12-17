@@ -85,6 +85,13 @@ button shows a red count, and nothing happens until you click **Allow once**; re
 minutes. The vault stays in your browser, so runner flows can't use `{{secret.*}}` yet, and Google nodes
 need the browser sign-in.
 
+### Schedules
+Add a **Schedule** trigger and say when in plain words: `every day at 08:00`, `weekdays at 7:30`,
+`mon, wed at 6pm`, `every 15 minutes`, `every 2 hours`, or a cron line like `0 8 * * 1-5`. The panel
+previews the next three runs. Schedules run only on the background runner: send the flow there with
+**⚙ Runner** and keep the runner on. Runs missed while the runner was off are skipped, not caught up.
+In the editor, **▶ Run** treats a Schedule trigger like a manual one, so you can test the flow.
+
 ### Google, Telegram and Apps Script
 - **Google nodes** (List/Create task, List/Create event, Search/Read email, Create/Send draft) ask for
   Google sign-in the first time and only the permission each needs. Sending a draft and creating an event

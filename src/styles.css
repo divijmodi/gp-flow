@@ -119,3 +119,4 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-pre { white-space: pre-wrap; } .ib-model input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; width: 150px; }
 .ib-tg input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; width: 140px; } .ib-tg button.on { background: var(--red); color: #fff; border-color: var(--red); }
 .af-approval { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 6px; } .af-approval pre { margin: 0; white-space: pre-wrap; font-size: 12px; background: var(--surface); padding: 6px; border-radius: 8px; }
+.af-sched { display: block; margin-top: 4px; }
