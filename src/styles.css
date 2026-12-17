@@ -1,30 +1,42 @@
+:root {
+  --red: #E53935; --red-dark: #C62828; --red-soft: #FDECEA;
+  --bg: #ffffff; --surface: #F7F7F8; --border: #E3E3E6; --text: #1F1F24; --muted: #7A7A85;
+  --radius: 14px; --shadow: 0 2px 10px rgba(0,0,0,.06);
+}
 * { box-sizing: border-box; }
-html, body, #root { margin: 0; height: 100%; font-family: system-ui, sans-serif; font-size: 14px; color: #222; }
+html, body, #root { margin: 0; height: 100%; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: var(--text); background: var(--bg); }
 .af-app { display: flex; flex-direction: column; height: 100%; }
-.af-bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; background: #fafafa; flex-wrap: wrap; }
-.af-name { width: 200px; }
+.af-bar { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--bg); flex-wrap: wrap; }
+.af-brand { display: flex; align-items: center; gap: 8px; font-size: 17px; margin-right: 6px; }
+.af-brand strong span { color: var(--red); }
+.af-name { width: 200px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; font: inherit; }
+.af-name:focus, .af-inspector input:focus, .af-inspector textarea:focus { outline: 2px solid var(--red); outline-offset: 0; border-color: transparent; }
 .af-spacer { flex: 1; }
-.af-hint { color: #777; font-size: 12px; }
-.af-status { color: #b26a00; font-size: 12px; }
-button, .af-btn { padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff; cursor: pointer; font: inherit; }
-button:hover, .af-btn:hover { background: #f0f0f0; }
+.af-hint { color: var(--muted); font-size: 12px; }
+.af-status { color: var(--red-dark); font-size: 12px; }
+button, .af-btn { padding: 6px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); cursor: pointer; font: inherit; transition: background .15s, border-color .15s; }
+button:hover, .af-btn:hover { background: var(--red-soft); border-color: var(--red); }
+.af-bar button.on, .af-primary { background: var(--red); color: #fff; border-color: var(--red); }
+.af-bar button.on:hover, .af-primary:hover { background: var(--red-dark); border-color: var(--red-dark); }
+button:disabled { opacity: .45; cursor: default; background: var(--bg); border-color: var(--border); }
 .af-main { flex: 1; display: flex; min-height: 0; }
-.af-palette, .af-inspector { width: 220px; padding: 10px; border-right: 1px solid #ddd; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
-.af-inspector { border-right: 0; border-left: 1px solid #ddd; width: 260px; }
-.af-palette button { text-align: left; border-left: 4px solid; }
-.af-palette small { display: block; color: #888; font-size: 11px; }
-.af-inspector label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #555; }
-.af-inspector input, .af-inspector textarea { font: inherit; padding: 4px; }
-.af-inspector button { text-align: left; }
+.af-palette, .af-inspector { width: 220px; padding: 12px; background: var(--surface); border-right: 1px solid var(--border); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.af-inspector { border-right: 0; border-left: 1px solid var(--border); width: 270px; }
+.af-palette button { text-align: left; border-radius: var(--radius); border-left: 5px solid; padding: 8px 12px; box-shadow: var(--shadow); touch-action: none; user-select: none; cursor: grab; }
+.af-palette small { display: block; color: var(--muted); font-size: 11px; }
+.af-inspector label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.af-inspector input, .af-inspector textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); }
+.af-inspector button { text-align: left; border-radius: var(--radius); }
 h3 { margin: 0 0 4px; font-size: 13px; }
-.af-canvas { flex: 1; }
-.af-node { background: #fff; border: 1px solid #bbb; border-top: 4px solid; border-radius: 6px; padding: 6px 12px; min-width: 140px; }
-.af-node.selected { box-shadow: 0 0 0 2px #1976d2; }
+.af-canvas { flex: 1; background: var(--bg); }
+.af-node { background: #fff; border: 1px solid var(--border); border-top: 4px solid; border-radius: var(--radius); padding: 8px 14px; min-width: 150px; box-shadow: var(--shadow); }
+.af-node.selected { box-shadow: 0 0 0 2px var(--red), var(--shadow); }
 .af-node-group { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
 .af-node-label { font-weight: 600; }
-.af-palette button { touch-action: none; user-select: none; cursor: grab; }
-.af-bar button.on { background: #1976d2; color: #fff; border-color: #1976d2; }
-button:disabled { opacity: .5; cursor: default; }
-.af-app.file-over { outline: 3px dashed #1976d2; outline-offset: -3px; }
+.af-node .react-flow__handle { width: 10px; height: 10px; background: #fff; border: 2px solid var(--red); }
+.react-flow__edge-path { stroke: #B8B8C0; stroke-width: 2; }
+.react-flow__edge.selected .react-flow__edge-path, .react-flow__connection-path { stroke: var(--red); }
+.react-flow__selection, .react-flow__nodesselection-rect { background: rgba(229,57,53,.08); border: 1px dashed var(--red); }
+.af-app.file-over { outline: 3px dashed var(--red); outline-offset: -3px; }
 .af-ghost { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%);
-  background: #fff; border: 1px solid #1976d2; border-radius: 6px; padding: 6px 12px; opacity: .85; }
+  background: #fff; border: 1px solid var(--red); border-radius: var(--radius); padding: 6px 12px; opacity: .9; box-shadow: var(--shadow); }

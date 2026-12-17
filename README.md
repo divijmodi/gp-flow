@@ -1,4 +1,6 @@
-# AgentFlow
+# Rio Flow
+
+<img src="public/logo.svg" width="72" alt="Rio Flow logo">
 
 A free, n8n-style visual builder for AI agents, running on local Ollama and saving to your own
 Google Drive. See [PLAN.md](PLAN.md). This is **Phase 1**: canvas, Google sign-in, save/load in Drive,
@@ -25,7 +27,7 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
 ## Owner setup (you do these yourself)
 
 ### 1. Google Cloud OAuth client (in the dedicated project Google account)
-1. https://console.cloud.google.com → create a project (e.g. `agentflow`).
+1. https://console.cloud.google.com → create a project (e.g. `rio-flow`).
 2. **APIs & Services → Library** → enable **Google Drive API**.
 3. **OAuth consent screen**: External, add the `.../auth/drive.file` scope, add the project account
    as a test user. (Testing mode is fine; tokens last 1 hour.)
@@ -38,19 +40,24 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
    No redirect URIs are needed. Ignore the client secret: it is never used.
 5. Copy `.env.example` to `.env.local` (gitignored) and set `VITE_GOOGLE_CLIENT_ID`. Restart `npm run dev`.
 
-Workflows are saved as JSON in a Drive folder named `AgentFlow`. The `drive.file` scope only lets the app
+Workflows are saved as JSON in a Drive folder named `Rio Flow`. The `drive.file` scope only lets the app
 see files it created. The access token lives in browser memory only.
 
 ### 2. GitHub repo and Pages
-1. Create an empty repo on GitHub (e.g. `agentflow`). Then:
+1. Create an empty repo on GitHub (e.g. `rio-flow`). Then:
    ```powershell
-   git remote add origin https://github.com/<you>/agentflow.git
+   git remote add origin https://github.com/<you>/rio-flow.git
    git push -u origin main
    ```
 2. Repo **Settings → Pages → Source: GitHub Actions**.
 3. Repo **Settings → Secrets and variables → Actions → Variables** → add `GOOGLE_CLIENT_ID`
    (it is public by design, so a variable is fine).
-4. Each push to `main` deploys to `https://<you>.github.io/agentflow/`.
+4. Each push to `main` deploys to `https://<you>.github.io/rio-flow/`.
+   (The build uses the repo name as the base path, so name the repo `rio-flow`.)
+
+## Folder name
+The project folder is still `E:\AgentFlow` (the old name). It is safe to rename it to `E:\RioFlow`
+later, when no session or dev server is using it; then update the paths in this README.
 
 ## Secrets
 Never commit `.env.local`, `rclone.conf` or any vault file; `.gitignore` covers them. Run

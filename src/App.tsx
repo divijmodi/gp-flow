@@ -6,9 +6,10 @@ import {
 import { NODE_KINDS, nodeTypes, type AFNode, type NodeKind } from './nodes/types';
 import * as g from './lib/google';
 
-const DND_TYPE = 'application/x-agentflow-node';
+const DND_TYPE = 'application/x-rioflow-node';
 
-const FORMAT = 'agentflow/v1';
+const FORMAT = 'rioflow/v1';
+const LEGACY_FORMATS = ['agentflow/v1'];
 let seq = 1;
 const newId = () => `n${Date.now().toString(36)}${seq++}`;
 
@@ -134,7 +135,7 @@ function Editor() {
   const doc = () => ({ format: FORMAT, name, nodes: nodes.map(({ selected, dragging, measured, ...n }: any) => n), edges });
 
   const open = (d: any, id?: string) => {
-    if (d?.format !== FORMAT) throw new Error('Not an AgentFlow workflow');
+    if (d?.format !== FORMAT && !LEGACY_FORMATS.includes(d?.format)) throw new Error('Not a Rio Flow workflow');
     setName(d.name || 'Untitled'); setNodes(d.nodes || []); setEdges(d.edges || []); setFileId(id);
   };
 
@@ -149,7 +150,7 @@ function Editor() {
     <div className={'af-app' + (fileOver ? ' file-over' : '')} onDragOver={onPageDragOver} onDrop={onPageDrop}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setFileOver(false); }}>
       <header className="af-bar">
-        <strong>AgentFlow</strong>
+        <span className="af-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28" /><strong>Rio <span>Flow</span></strong></span>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); }}>New</button>
         <button onClick={exportJson}>Export JSON</button>
@@ -161,7 +162,7 @@ function Editor() {
         {!g.hasClientId() ? (
           <span className="af-hint">Drive off: add VITE_GOOGLE_CLIENT_ID (see README)</span>
         ) : !signedIn ? (
-          <button onClick={() => run('Signing in', async () => { await g.signIn(); setSignedIn(true); })}>Sign in with Google</button>
+          <button className="af-primary" onClick={() => run('Signing in', async () => { await g.signIn(); setSignedIn(true); })}>Sign in with Google</button>
         ) : (
           <>
             <button onClick={() => run('Saving', async () => setFileId(await g.saveWorkflow(`${name}.json`, doc(), fileId)))}>
@@ -197,7 +198,7 @@ function Editor() {
         <aside className="af-inspector">
           {files ? (
             <>
-              <h3>Drive: AgentFlow/</h3>
+              <h3>Drive: Rio Flow/</h3>
               {files.length === 0 && <p>No workflows yet.</p>}
               {files.map((f) => (
                 <button key={f.id} onClick={() => run('Loading', async () => { open(await g.loadWorkflow(f.id), f.id); setFiles(null); })}>

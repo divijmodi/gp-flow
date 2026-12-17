@@ -1,4 +1,6 @@
-# AgentFlow: plan
+# Rio Flow: plan
+
+(Formerly "AgentFlow". The project folder is still `E:\AgentFlow`; it can be renamed later.)
 
 A free, n8n-style visual builder for AI agents and automations. It is a helper project
 to the portable offline assistant in `E:\AI-Companion` (a separate build).

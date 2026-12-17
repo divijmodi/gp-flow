@@ -2,7 +2,7 @@
 // The access token lives in memory only: never stored, logged or sent anywhere but Google APIs.
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const FOLDER_NAME = 'AgentFlow';
+const FOLDER_NAME = 'Rio Flow';
 export const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 export const hasClientId = () => !!CLIENT_ID && !CLIENT_ID.startsWith('YOUR_');
 
