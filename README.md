@@ -162,6 +162,12 @@ In the editor, **▶ Run** treats a Schedule trigger like a manual one, so you c
   **Listen on Telegram**: messages you send the bot land in the Inbox, get sorted, and the bot answers
   "Saved to Inbox ✓" only in your chat. This needs the tab open and the vault unlocked.
 - **Apps Script** (free, runs on Google even when the laptop is off): see `apps-script/DEPLOY.md`.
+- **Export to Apps Script** (Flows toolbar) turns the flow on the canvas into one `.gs` file you paste into
+  script.google.com yourself. It supports Manual and Schedule triggers, Set, If/else, Parse JSON, Notify
+  (emails only you, or posts to your Telegram chat), HTTP GET, Google Tasks, Calendar (no guests) and Gmail
+  drafts. Schedules become Apps Script time triggers (`setupTriggers`). It lists anything that can't run
+  there (local AI, knowledge base, MCP, sending email) and the exact deploy steps. Secrets are never in the
+  file: put them in the project's Script properties.
 
 ## Owner setup (you do these yourself)
 

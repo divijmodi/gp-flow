@@ -1,0 +1,160 @@
+/**
+ * GP Flow → Google Apps Script runtime (generated). Runs the flow in FLOW below on Google's servers, free,
+ * even when your laptop is off. Supported: Manual/Schedule triggers, Set, If/else, Parse JSON, Notify,
+ * HTTP GET, Google Tasks, Calendar and Gmail drafts. Nothing here sends email to other people: Notify
+ * mails only you (or posts to your own Telegram chat), and Gmail nodes only create drafts.
+ *
+ * Secrets never go in this file. Put them in Project Settings → Script properties:
+ *   NOTIFY_VIA          email (default) | telegram | log
+ *   NOTIFY_EMAIL        optional; defaults to your own address
+ *   TELEGRAM_BOT_TOKEN  only if NOTIFY_VIA=telegram
+ *   TELEGRAM_CHAT_ID    your own chat id, only if NOTIFY_VIA=telegram
+ *   any name you used as {{secret.name}} in an HTTP request
+ */
+
+function gpProps_() { return PropertiesService.getScriptProperties(); }
+
+function gpTemplate_(s, input, vars, allowSecrets) {
+  return String(s || '').replace(/\{\{\s*(input|vars\.([\w-]+)|secret\.([\w.-]+))\s*\}\}/g, function (m, all, v, sec) {
+    if (all === 'input') return input;
+    if (v) return vars[v] !== undefined ? vars[v] : '';
+    if (!allowSecrets) throw new Error('{{secret.' + sec + '}} can only be used in HTTP request fields');
+    var val = gpProps_().getProperty(sec);
+    if (val === null) throw new Error('Add the script property "' + sec + '" (Project Settings → Script properties)');
+    return val;
+  });
+}
+
+function gpCondition_(cond, input) {
+  var c = String(cond || 'not empty').trim(), t = String(input).trim(), lt = t.toLowerCase();
+  var m = c.match(/^(contains|equals|starts with|ends with|matches|not contains)\s*:\s*([\s\S]*)$/i);
+  if (m) {
+    var op = m[1].toLowerCase(), v = m[2].trim().toLowerCase();
+    if (op === 'contains') return lt.indexOf(v) >= 0;
+    if (op === 'not contains') return lt.indexOf(v) < 0;
+    if (op === 'equals') return lt === v;
+    if (op === 'starts with') return lt.indexOf(v) === 0;
+    if (op === 'ends with') return lt.slice(-v.length) === v;
+    if (op === 'matches') return new RegExp(m[2].trim(), 'i').test(t);
+  }
+  if (/^not empty$/i.test(c)) return t.length > 0;
+  if (/^empty$/i.test(c)) return t.length === 0;
+  var n = c.match(/^(>=|<=|>|<)\s*(-?\d+(\.\d+)?)$/);
+  if (n) { var x = parseFloat(t), y = parseFloat(n[2]); if (isNaN(x)) return false;
+    return n[1] === '>' ? x > y : n[1] === '<' ? x < y : n[1] === '>=' ? x >= y : x <= y; }
+  throw new Error('Unknown condition "' + c + '"');
+}
+
+function gpNotify_(msg) {
+  var p = gpProps_(), via = (p.getProperty('NOTIFY_VIA') || 'email').toLowerCase();
+  if (via === 'telegram') {
+    var tok = p.getProperty('TELEGRAM_BOT_TOKEN'), chat = p.getProperty('TELEGRAM_CHAT_ID');
+    if (!tok || !chat) throw new Error('Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Script properties');
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + tok + '/sendMessage', { method: 'post', payload: { chat_id: chat, text: String(msg).slice(0, 4000) }, muteHttpExceptions: true });
+  } else if (via === 'log') {
+    console.log(msg);
+  } else {
+    // Only ever to you: NOTIFY_EMAIL or your own account.
+    MailApp.sendEmail(p.getProperty('NOTIFY_EMAIL') || Session.getEffectiveUser().getEmail(), 'GP Flow: ' + FLOW.name, String(msg));
+  }
+}
+
+function gpTaskList_(name) {
+  if (!name || name === '@default') return '@default';
+  var lists = Tasks.Tasklists.list().items || [];
+  for (var i = 0; i < lists.length; i++) if (lists[i].id === name || lists[i].title === name) return lists[i].id;
+  throw new Error('No task list "' + name + '"');
+}
+
+function gpRunNode_(node, cfg, input, vars) {
+  var T = function (s) { return gpTemplate_(s, input, vars, false); };
+  var S = function (s) { return gpTemplate_(s, input, vars, true); };
+  switch (node.type) {
+    case 'manualTrigger': case 'schedule': return { output: input || T(cfg.input) };
+    case 'set': if (cfg.key) { vars[cfg.key] = T(cfg.value); return { output: input }; } return { output: T(cfg.value) };
+    case 'ifElse': return { output: input, branch: gpCondition_(cfg.condition, input) ? 'true' : 'false' };
+    case 'jsonParse': {
+      var t = String(input).replace(/```(json)?/g, ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
+      if (a < 0 || b <= a) throw new Error('No JSON object found');
+      var obj = JSON.parse(t.slice(a, b + 1)), pre = String(cfg.prefix || '').replace(/[^\w-]/g, '');
+      Object.keys(obj).forEach(function (k) { vars[pre + k] = typeof obj[k] === 'string' ? obj[k] : JSON.stringify(obj[k]); });
+      return { output: JSON.stringify(obj, null, 2) };
+    }
+    case 'notify': { var msg = T(cfg.message || '{{input}}'); gpNotify_(msg); return { output: msg }; }
+    case 'httpRequest': {
+      if (String(cfg.method || 'GET').toUpperCase() !== 'GET') throw new Error('Only GET requests run in Apps Script exports');
+      var headers = {};
+      S(cfg.headers || '').split(/\r?\n/).forEach(function (l) { var i = l.indexOf(':'); if (i > 0) headers[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
+      var r = UrlFetchApp.fetch(S(cfg.url), { headers: headers, muteHttpExceptions: true });
+      if (r.getResponseCode() >= 400) throw new Error('HTTP ' + r.getResponseCode());
+      return { output: r.getContentText() };
+    }
+    case 'gTaskList': {
+      var res = Tasks.Tasks.list(gpTaskList_(T(cfg.list)), { showCompleted: /^y/i.test(cfg.showCompleted || ''), maxResults: Number(cfg.max) || 20 });
+      return { output: JSON.stringify((res.items || []).map(function (x) { return { id: x.id, title: x.title, notes: x.notes, due: x.due, status: x.status }; }), null, 2) };
+    }
+    case 'gTaskCreate': {
+      var title = T(cfg.title).trim(); if (!title) throw new Error('Task title is empty');
+      var due = T(cfg.due).trim(), task = { title: title, notes: T(cfg.notes) || undefined };
+      if (due) task.due = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due + 'T00:00:00.000Z' : new Date(due).toISOString();
+      var created = Tasks.Tasks.insert(task, gpTaskList_(T(cfg.list)));
+      return { output: JSON.stringify({ id: created.id, title: created.title, due: created.due }) };
+    }
+    case 'gEventList': {
+      var cal = CalendarApp.getCalendarById(T(cfg.calendar) || 'primary') || CalendarApp.getDefaultCalendar();
+      var now = new Date(), end = new Date(now.getTime() + (Number(cfg.days) || 7) * 86400000);
+      var evs = (T(cfg.query) ? cal.getEvents(now, end, { search: T(cfg.query) }) : cal.getEvents(now, end)).slice(0, Number(cfg.max) || 20);
+      return { output: JSON.stringify(evs.map(function (e) { return { summary: e.getTitle(), start: e.getStartTime(), end: e.getEndTime(), location: e.getLocation() }; }), null, 2) };
+    }
+    case 'gEventCreate': {
+      if (T(cfg.attendees || '').trim()) throw new Error('Events with guests are not created by exports (that would email invitations). Remove the guests or run this in GP Flow, which asks you first.');
+      var summary = T(cfg.summary).trim(), start = T(cfg.start).trim(); if (!summary || !start) throw new Error('Event needs a title and a start');
+      var c2 = CalendarApp.getCalendarById(T(cfg.calendar) || 'primary') || CalendarApp.getDefaultCalendar(), ev;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(start)) ev = c2.createAllDayEvent(summary, new Date(start + 'T00:00:00'), { description: T(cfg.description), location: T(cfg.location) });
+      else { var s = new Date(start), e2 = T(cfg.end).trim() ? new Date(T(cfg.end)) : new Date(s.getTime() + 3600000);
+        ev = c2.createEvent(summary, s, e2, { description: T(cfg.description), location: T(cfg.location) }); }
+      return { output: JSON.stringify({ id: ev.getId(), summary: summary }) };
+    }
+    case 'gMailSearch': {
+      var threads = GmailApp.search(T(cfg.query), 0, Number(cfg.max) || 10);
+      return { output: JSON.stringify(threads.map(function (th) { var m = th.getMessages()[0];
+        return { id: m.getId(), threadId: th.getId(), from: m.getFrom(), subject: m.getSubject(), date: m.getDate(), snippet: m.getPlainBody().slice(0, 200) }; }), null, 2) };
+    }
+    case 'gMailRead': {
+      var msg2 = GmailApp.getMessageById(T(cfg.id).trim());
+      return { output: JSON.stringify({ id: msg2.getId(), threadId: msg2.getThread().getId(), from: msg2.getFrom(), to: msg2.getTo(), subject: msg2.getSubject(), body: msg2.getPlainBody().slice(0, 20000) }, null, 2) };
+    }
+    case 'gDraftCreate': {
+      var to = T(cfg.to).trim(); if (!to) throw new Error('Draft needs a "to" address');
+      var threadId = T(cfg.threadId).trim(), d;
+      if (threadId) d = GmailApp.getThreadById(threadId).createDraftReply(T(cfg.body));
+      else d = GmailApp.createDraft(to, T(cfg.subject), T(cfg.body), T(cfg.cc).trim() ? { cc: T(cfg.cc) } : {});
+      return { output: d.getId() };   // A draft only: nothing is sent.
+    }
+    default:
+      throw new Error('"' + node.type + '" nodes cannot run in Apps Script');
+  }
+}
+
+/** Runs the flow from the given trigger node ids (or every Manual/Schedule trigger). */
+function gpRunFlow_(startIds) {
+  var nodes = FLOW.nodes, edges = FLOW.edges, byId = {}, incoming = {}, results = {}, vars = {};
+  nodes.forEach(function (n) { byId[n.id] = n; incoming[n.id] = []; });
+  edges.forEach(function (e) { if (incoming[e.target]) incoming[e.target].push(e); });
+  var isTrig = function (t) { return t === 'manualTrigger' || t === 'schedule'; };
+  var reach = {}, stack = nodes.filter(function (n) { return isTrig(n.type) && (!startIds || startIds.indexOf(n.id) >= 0); }).map(function (n) { return n.id; });
+  while (stack.length) { var id = stack.pop(); if (reach[id]) continue; reach[id] = true; edges.forEach(function (e) { if (e.source === id) stack.push(e.target); }); }
+  var indeg = {}; Object.keys(reach).forEach(function (id) { indeg[id] = incoming[id].filter(function (e) { return reach[e.source]; }).length; });
+  var queue = Object.keys(reach).filter(function (id) { return indeg[id] === 0; }), order = [];
+  while (queue.length) { var cur = queue.shift(); order.push(cur);
+    edges.forEach(function (e) { if (e.source === cur && reach[e.target] && --indeg[e.target] === 0) queue.push(e.target); }); }
+  order.forEach(function (id) {
+    var node = byId[id], live = incoming[id].filter(function (e) { var r = results[e.source];
+      return reach[e.source] && r && r.status === 'ok' && (!r.branch || (e.sourceHandle || 'true') === r.branch); });
+    if (!isTrig(node.type) && !live.length) { results[id] = { status: 'skipped' }; return; }
+    var input = isTrig(node.type) ? '' : live.map(function (e) { return results[e.source].output || ''; }).join('\n\n');
+    try { var r = gpRunNode_(node, (node.data && node.data.config) || {}, input, vars); r.status = 'ok'; results[id] = r; }
+    catch (err) { results[id] = { status: 'error', error: String(err && err.message || err) }; console.error((node.data && node.data.label || id) + ': ' + results[id].error); }
+  });
+  return results;
+}

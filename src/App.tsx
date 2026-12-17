@@ -18,6 +18,8 @@ import { nextRuns } from './lib/schedule';
 import TemplatesView from './components/TemplatesView';
 import './lib/mcpClient';
 import { McpHelper } from './McpHelper';
+import { exportToAppsScript, type Export } from './lib/appsScript';
+import { ExportScriptDialog } from './ExportScriptDialog';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
@@ -68,6 +70,7 @@ function Editor() {
   const [showSettings, setShowSettings] = useState(false);
   const [showVault, setShowVault] = useState(false);
   const [showRunner, setShowRunner] = useState(false);
+  const [scriptExport, setScriptExport] = useState<Export | null>(null);
   const [runnerApprovals, setRunnerApprovals] = useState<rn.RunnerApproval[]>([]);
   const seenApprovals = useRef(new Set<string>());
   const pollApprovals = useCallback(async () => {
@@ -260,6 +263,7 @@ function Editor() {
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New</button>
         <button onClick={exportJson}>Export JSON</button>
+        <button onClick={() => setScriptExport(exportToAppsScript(doc() as any))} title="Run this flow on Google's servers, free, even with the laptop off">Export to Apps Script</button>
         <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
         <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
           title="Drag on the canvas to box-select (Shift+drag works anytime)">Box select</button>
@@ -426,6 +430,7 @@ function Editor() {
       </div>
       )}
       {dialog}
+      {scriptExport && <ExportScriptDialog ex={scriptExport} onClose={() => setScriptExport(null)} />}
       <datalist id="af-models">
         {[...new Set([...models, ...ol.SUGGESTED_MODELS])].map((m) => <option key={m} value={m} />)}
       </datalist>
