@@ -8,6 +8,7 @@ import * as inboxStore from './inbox';
 import { summarize, toText } from './today';
 import { isGoogleNode, runGoogleNode } from '../nodes/googleNodes';
 import { runTelegramNode } from '../nodes/telegramNodes';
+import { runRagNode } from '../nodes/ragNodes';
 
 const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigger' || t === 'schedule';
 
@@ -121,6 +122,8 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
   if (isGoogleNode(node.type)) return runGoogleNode(node.type, cfg, T, ctx);
   const tgr = await runTelegramNode(node, cfg, input, vars, ctx);
   if (tgr) return tgr;
+  const rr = await runRagNode(node.type, cfg, T, ctx);
+  if (rr) return rr;
   switch (node.type) {
     case 'schedule': // In the browser a Schedule trigger runs like a manual one; the runner fires it on time.
     case 'manualTrigger':

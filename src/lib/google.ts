@@ -110,7 +110,7 @@ export async function listWorkflows(): Promise<DriveFile[]> {
       `https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`,
     )
   ).json();
-  return (r.files || []).filter((f: DriveFile) => !['vault.rioflow.json', 'inbox.rioflow.json'].includes(f.name));
+  return (r.files || []).filter((f: DriveFile) => !['vault.rioflow.json', 'inbox.rioflow.json'].includes(f.name) && !f.name.startsWith('kb-'));
 }
 
 export async function saveWorkflow(name: string, data: unknown, fileId?: string): Promise<string> {

@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
 import { GOOGLE_NODE_KINDS, googleNodeTypes } from './googleNodes';
 import { TELEGRAM_KINDS, telegramNodeTypes } from './telegramNodes';
+import { RAG_KINDS, ragNodeTypes } from './ragNodes';
 
 export type RunState = 'running' | 'ok' | 'error' | 'skipped';
 export type AFData = { label: string; config?: Record<string, string>; run?: RunState };
@@ -10,7 +11,7 @@ const BASE_KINDS = {
   manualTrigger: { title: 'Manual trigger', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { input: '' } },
   schedule: { title: 'Schedule', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { when: 'every day at 08:00', input: '', enabled: 'yes' } },
   chat: { title: 'Chat (Ollama)', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: '', prompt: '{{input}}' } },
-  agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are GP, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, http_get, get_variable, list_variables', maxSteps: '6' } },
+  agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are GP, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, http_get, get_variable, list_variables, search_knowledge', maxSteps: '6' } },
   httpRequest: { title: 'HTTP request', group: 'Tool', color: '#1565c0', inputs: true, defaults: { method: 'GET', url: '', headers: '', body: '' } },
   today: { title: 'Today overview', group: 'Data', color: '#00897b', inputs: true, defaults: { google: 'no' } },
   ifElse: { title: 'If / else', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { condition: 'not empty' } },
@@ -19,7 +20,7 @@ const BASE_KINDS = {
 } as const;
 
 /** Every node the palette offers: the built-in ones, Google (phase 5) and Telegram (phase 6). */
-export const NODE_KINDS = { ...BASE_KINDS, ...TELEGRAM_KINDS, ...GOOGLE_NODE_KINDS };
+export const NODE_KINDS = { ...BASE_KINDS, ...TELEGRAM_KINDS, ...GOOGLE_NODE_KINDS, ...RAG_KINDS };
 
 export type NodeKind = keyof typeof NODE_KINDS;
 type BaseKind = keyof typeof BASE_KINDS;
@@ -50,4 +51,5 @@ export const nodeTypes = {
   ...Object.fromEntries((Object.keys(BASE_KINDS) as BaseKind[]).map((k) => [k, makeNode(k)])),
   ...telegramNodeTypes,
   ...googleNodeTypes,
+  ...ragNodeTypes,
 };

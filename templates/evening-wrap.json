@@ -1,0 +1,112 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "evening-wrap",
+  "name": "Evening wrap-up",
+  "icon": "🌙",
+  "category": "Daily",
+  "description": "Every day at 21:00: what is still open and overdue, as a short list, so nothing slips to tomorrow unseen.",
+  "setup": [
+    "GP Flow background runner on (for the 21:00 schedule)",
+    "Items in your Inbox"
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "when",
+        "type": "schedule",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "label": "Every day 21:00",
+          "config": {
+            "when": "every day at 21:00",
+            "input": "",
+            "enabled": "yes"
+          }
+        }
+      },
+      {
+        "id": "today",
+        "type": "today",
+        "position": {
+          "x": 240,
+          "y": 0
+        },
+        "data": {
+          "label": "Overview",
+          "config": {
+            "google": "no"
+          }
+        }
+      },
+      {
+        "id": "check",
+        "type": "ifElse",
+        "position": {
+          "x": 480,
+          "y": 0
+        },
+        "data": {
+          "label": "Anything overdue?",
+          "config": {
+            "condition": "contains: Overdue"
+          }
+        }
+      },
+      {
+        "id": "warn",
+        "type": "notify",
+        "position": {
+          "x": 720,
+          "y": -70
+        },
+        "data": {
+          "label": "Remind me",
+          "config": {
+            "message": "Still open tonight:\n{{input}}"
+          }
+        }
+      },
+      {
+        "id": "ok",
+        "type": "notify",
+        "position": {
+          "x": 720,
+          "y": 70
+        },
+        "data": {
+          "label": "All clear",
+          "config": {
+            "message": "Nothing overdue. Good night!"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "when-today",
+        "source": "when",
+        "target": "today"
+      },
+      {
+        "id": "today-check",
+        "source": "today",
+        "target": "check"
+      },
+      {
+        "id": "check-warn",
+        "source": "check",
+        "target": "warn",
+        "sourceHandle": "true"
+      },
+      {
+        "id": "check-ok",
+        "source": "check",
+        "target": "ok",
+        "sourceHandle": "false"
+      }
+    ]
+  }
+}

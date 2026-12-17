@@ -1,6 +1,7 @@
 // Built-in tools the Agent node may use. All are read-only and run in the browser.
 // Anything that changes something (sending, writing, deleting) will come later and always asks first.
 import type { ToolSpec } from './ollama';
+import { SEARCH_KNOWLEDGE_TOOL } from '../nodes/ragNodes';
 
 export type ToolCtx = { signal: AbortSignal; vars: Record<string, string>; approve: (a: import('./run').Approval) => Promise<boolean> };
 type Tool = { spec: ToolSpec; run: (args: Record<string, any>, ctx: ToolCtx) => Promise<string> };
@@ -53,5 +54,7 @@ export const TOOLS: Record<string, Tool> = {
     run: async (_a, ctx) => Object.keys(ctx.vars).join(', ') || '(none)',
   },
 };
+
+TOOLS.search_knowledge = SEARCH_KNOWLEDGE_TOOL as Tool;
 
 export const TOOL_NAMES = Object.keys(TOOLS);

@@ -15,7 +15,10 @@ import { InboxView } from './InboxView';
 import { RunnerPanel } from './RunnerPanel';
 import * as rn from './lib/runner';
 import { nextRuns } from './lib/schedule';
-import { TEMPLATES } from './lib/templates';
+import TemplatesView from './components/TemplatesView';
+import DashboardView from './components/DashboardView';
+import { KnowledgeView } from './components/KnowledgeView';
+import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
@@ -77,7 +80,7 @@ function Editor() {
   const [vaultOpen, setVaultOpen] = useState(vault.isUnlocked());
   useEffect(() => vault.onVaultChange(() => setVaultOpen(vault.isUnlocked())), []);
   const { approve, dialog } = useApproval();
-  const [view, setView] = useState<'flows' | 'inbox' | 'review'>(() => (localStorage.getItem('rioflow.view') as any) || 'flows');
+  const [view, setView] = useState<'home' | 'flows' | 'templates' | 'knowledge' | 'inbox' | 'review'>(() => (localStorage.getItem('rioflow.view') as any) || 'home');
   useEffect(() => { localStorage.setItem('rioflow.view', view); }, [view]);
   const [, bump] = useState(0);
   useEffect(() => inboxStore.onInboxChange(() => bump((n) => n + 1)), []);
@@ -243,21 +246,17 @@ function Editor() {
       <header className="af-bar">
         <span className="af-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28" /><strong>GP <span>Flow</span></strong></span>
         <nav className="af-tabs" aria-label="Views">
+          <button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>Home</button>
           <button className={view === 'flows' ? 'on' : ''} onClick={() => setView('flows')}>Flows</button>
+          <button className={view === 'templates' ? 'on' : ''} onClick={() => setView('templates')}>Templates</button>
           <button className={view === 'inbox' ? 'on' : ''} onClick={() => setView('inbox')}>Inbox</button>
+          <button className={view === 'knowledge' ? 'on' : ''} onClick={() => setView('knowledge')}>Knowledge</button>
           <button className={view === 'review' ? 'on' : ''} onClick={() => setView('review')}>
             Daily review{toReview > 0 && <span className="af-badge">{toReview}</span>}</button>
         </nav>
         {view === 'flows' && <>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New</button>
-        <select className="af-templates" value="" aria-label="New from template" title="Start from a ready-made flow"
-          onChange={(e) => { const t = TEMPLATES.find((x) => x.id === e.target.value); if (!t) return;
-            const d = t.build(); setName(d.name); setNodes(d.nodes as AFNode[]); setEdges(d.edges); setFileId(undefined); setFlowId(crypto.randomUUID());
-            setStatus(t.description); }}>
-          <option value="">Templates…</option>
-          {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
         <button onClick={exportJson}>Export JSON</button>
         <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
         <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
@@ -294,7 +293,16 @@ function Editor() {
         )}
         {status && <span className="af-status">{status}</span>}
       </header>
-      {view !== 'flows' ? (
+      {view === 'home' ? (
+        <DashboardView onOpenInbox={() => setView('inbox')} onOpenTemplates={() => setView('templates')} />
+      ) : view === 'templates' ? (
+        <TemplatesView onUse={(d) => {
+          if (nodes.length > 2 && !window.confirm('Replace the flow on the canvas with this template?')) return;
+          open(d); setFileId(undefined); setView('flows');
+        }} />
+      ) : view === 'knowledge' ? (
+        <KnowledgeView models={models} signedIn={signedIn} />
+      ) : view !== 'flows' ? (
         <InboxView models={models} signedIn={signedIn} approve={approve} mode={view} />
       ) : (
       <div className="af-main">
@@ -381,10 +389,12 @@ function Editor() {
               <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
                 {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}
                 {selected.type === 'schedule' && <SchedulePreview when={selected.data.config?.when || ''} enabled={selected.data.config?.enabled !== 'no'} />}
+                {isRagKind(selected.type) && ` ${RAG_HINTS[selected.type]}`}
                 {isTelegramKind(selected.type) && ` ${TELEGRAM_HINTS[selected.type]}`}
                 {NODE_KINDS[selected.type as NodeKind]?.group === 'Google' && ' Google nodes ask you to sign in with Google the first time and request only the permission they need. Sending email and invites with guests always asks you first.'}
                 {selected.type === 'httpRequest' && ' Secrets from the vault: {{secret.name}} (you are asked before one is sent).'}
                 {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
+              {selected.type === 'ragAdd' && <RagFilePicker onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {results[selected.id] && (
                 <div className={'af-output ' + results[selected.id].status}>
                   <h3>Output · {results[selected.id].status}{results[selected.id].ms != null && ` · ${results[selected.id].ms} ms`}
@@ -437,6 +447,7 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
 }
 
 const FIELD_LABELS: Record<string, string> = {
+  ...RAG_LABELS,
   google: 'Include Google Tasks and Calendar (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

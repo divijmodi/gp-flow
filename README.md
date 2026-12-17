@@ -58,15 +58,23 @@ what is due today or overdue, replies waiting, and today's ideas. Fix anything, 
 Items are stored in this browser. When signed in, **Sync with Drive** merges them with
 `GP Flow/inbox.rioflow.json` (newest change wins). Filing into Google Tasks and Calendar is the next phase.
 
+### Home, Templates and Knowledge
+- **Home** (the start page): quick capture, today's agenda (Google loads only when you press "Load today"),
+  Inbox counts, local-AI status and recent runner runs.
+- **Templates**: 12 ready-made flows (briefings, email triage that only writes drafts, idea catcher,
+  meeting notes → tasks, study planner, Telegram habit check-in, and more). "Use template" puts one on the
+  canvas; each lists the setup it needs.
+- **Knowledge**: add text or Markdown documents to a knowledge base. They are split and embedded by
+  `nomic-embed-text` on your local AI and kept in this browser (IndexedDB). The **Ask knowledge base**
+  node and the agent's `search_knowledge` tool answer from them. PDF isn't supported yet.
+
 ### Filing, templates, Telegram commands and the activity log
 - **Filing to Google** (after you sign in): each sorted Inbox item gets a button. Tasks go to Google
   Tasks, events with a date go to Google Calendar (no guests, so nobody is invited), ideas become rows in
   a **GP Flow Ideas** sheet, and notes are added to a **GP Flow Notes** doc, both in the GP Flow Drive
   folder. Tick **Auto-file to Google** to file new items as soon as they are sorted. Replies stay in the
   Inbox. Enable the Google Sheets API and Google Docs API too.
-- **Templates…** in the Flows toolbar: *Daily briefing* (weekdays 7:30, a short AI-written briefing),
-  *Evening wrap-up* (21:00, warns about anything overdue) and *Ask the local AI*. They use the new
-  **Today overview** node, which reads your Inbox (and Google Tasks/Calendar if you set `google: yes`
+- The **Today overview** node (used by the briefing templates) which reads your Inbox (and Google Tasks/Calendar if you set `google: yes`
   while signed in).
 - **Telegram commands** in your own chat: `/today`, `/add <text>`, `/idea <text>`, `/ask <question>`,
   `/help`. Plain text is saved to the Inbox. Voice notes aren't transcribed yet.
