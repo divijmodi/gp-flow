@@ -247,7 +247,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Optional add-ons (scheduler, MCP) load before the server starts listening.
-for (const addon of ['./scheduler.mjs', './mcp.mjs']) {
+for (const addon of ['./scheduler.mjs', './mcp.mjs', './mcp-bridge.mjs']) {
   if (existsSync(new URL(addon, import.meta.url))) (await import(addon)).install({ ...helpers, extraRoutes, log });
 }
 

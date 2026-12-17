@@ -129,6 +129,15 @@ Keep it in that app's own secret storage.
 Anything a flow wants to send, delete or invite waits for approval, in GP Flow (⚙ Runner) or by voice.
 The app and the runner keep their Inbox copies in sync every 30 seconds while the Inbox is open.
 
+### MCP Tool node and starter pack
+The **MCP tool** node calls a tool on an MCP server. The background runner ships three official,
+open-source servers, run from `node_modules` (nothing is downloaded at run time):
+`runner:files` (read, list, search and write files, **only inside `E:\GPFlow-files`**),
+`runner:memory` (a knowledge graph kept in `runner/data`) and `runner:thinking` (step-by-step reasoning).
+The node's panel lists their tools; click one to fill in the tool name and example arguments (JSON;
+`{{input}}` works inside strings). Tools marked read-only run straight away; anything else asks you first.
+A remote server works too: put its `https://…/mcp` address as the server (it must allow this site).
+
 ### Schedules
 Add a **Schedule** trigger and say when in plain words: `every day at 08:00`, `weekdays at 7:30`,
 `mon, wed at 6pm`, `every 15 minutes`, `every 2 hours`, or a cron line like `0 8 * * 1-5`. The panel

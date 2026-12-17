@@ -16,6 +16,8 @@ import { RunnerPanel } from './RunnerPanel';
 import * as rn from './lib/runner';
 import { nextRuns } from './lib/schedule';
 import TemplatesView from './components/TemplatesView';
+import './lib/mcpClient';
+import { McpHelper } from './McpHelper';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
@@ -381,7 +383,7 @@ function Editor() {
                         {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
                       </select>
                     ) : (
-                      <textarea rows={['prompt', 'system', 'body', 'input', 'headers'].includes(k) ? 4 : k === 'tools' ? 2 : 1} value={v} onChange={(e) => set(e.target.value)} />
+                      <textarea rows={['prompt', 'system', 'body', 'input', 'headers', 'args'].includes(k) ? 4 : k === 'tools' ? 2 : 1} value={v} onChange={(e) => set(e.target.value)} />
                     )}
                   </label>
                 );
@@ -394,6 +396,7 @@ function Editor() {
                 {NODE_KINDS[selected.type as NodeKind]?.group === 'Google' && ' Google nodes ask you to sign in with Google the first time and request only the permission they need. Sending email and invites with guests always asks you first.'}
                 {selected.type === 'httpRequest' && ' Secrets from the vault: {{secret.name}} (you are asked before one is sent).'}
                 {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
+              {selected.type === 'mcpTool' && <McpHelper server={selected.data.config?.server || ''} onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {selected.type === 'ragAdd' && <RagFilePicker onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {results[selected.id] && (
                 <div className={'af-output ' + results[selected.id].status}>
@@ -448,6 +451,7 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
 
 const FIELD_LABELS: Record<string, string> = {
   ...RAG_LABELS,
+  server: 'Server (runner:files, runner:memory, runner:thinking, or an https://…/mcp address)', tool: 'Tool', args: 'Arguments (JSON)',
   google: 'Include Google Tasks and Calendar (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

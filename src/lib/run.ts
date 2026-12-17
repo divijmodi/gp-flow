@@ -206,6 +206,25 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       const ok = evalCondition(cfg.condition || 'not empty', input);
       return { output: input, branch: ok ? 'true' : 'false' };
     }
+    case 'mcpTool': {
+      const mcp = (globalThis as any).__gpMcp;
+      if (!mcp) throw new Error('MCP is not available here');
+      const server = T(cfg.server || '').trim(), tool = T(cfg.tool || '').trim();
+      if (!server) throw new Error('Choose a server, e.g. runner:files or an https://…/mcp address');
+      if (!tool) throw new Error('Choose a tool (the panel lists them)');
+      let args: any;
+      try { args = JSON.parse(cfg.args || '{}'); } catch { throw new Error('Arguments must be JSON, e.g. {"path": "notes.txt"}'); }
+      // Fill {{input}} / {{vars.x}} inside string values only, so the JSON stays valid.
+      const fillDeep = (v: any): any => typeof v === 'string' ? T(v) : Array.isArray(v) ? v.map(fillDeep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillDeep(x)])) : v;
+      args = fillDeep(args);
+      const info = (await mcp.tools(server)).find((t: any) => t.name === tool);
+      if (!info) throw new Error(`Tool "${tool}" not found on ${server}`);
+      if (!info.readOnly && !(await ctx.approve({ title: `Run the MCP tool "${tool}" on ${server}?`, detail: `It may change something.\n\nArguments:\n${JSON.stringify(args, null, 2).slice(0, 1200)}`, danger: true })))
+        throw new Error('Not approved');
+      const r = await mcp.call(server, tool, args);
+      if (r.isError) throw new Error(r.text.slice(0, 500) || 'The tool reported an error');
+      return { output: r.text };
+    }
     case 'today': {
       // Local Inbox always; Google Tasks and Calendar only when asked (google: yes) and signed in in the browser.
       const t = summarize(inboxStore.all());

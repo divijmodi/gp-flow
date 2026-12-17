@@ -122,3 +122,4 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-sched { display: block; margin-top: 4px; }
 .ib-filed { color: #2e7d32; font-weight: 600; text-decoration: none; } .af-secrets li button { margin-left: 8px; }
 .af-templates { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; background: #fff; }
+.af-mcp { display: flex; flex-direction: column; gap: 6px; } .af-mcp-servers { display: flex; flex-wrap: wrap; gap: 4px; } .af-mcp-servers button.on { background: var(--red); color: #fff; border-color: var(--red); } .af-mcp li { flex-wrap: wrap; } .af-mcp li button { margin: 0; padding: 2px 8px; font-size: 12px; }
