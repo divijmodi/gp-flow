@@ -1,5 +1,5 @@
 /**
- * Rio Flow: reminders (Google Apps Script, standalone project).
+ * GP Flow: reminders (Google Apps Script, standalone project).
  * Every 15 minutes: reminds you of calendar events starting soon and of Google Tasks due today
  * that are still open. Each reminder is sent once (remembered in Script Properties).
  *
@@ -54,7 +54,7 @@ function checkReminders() {
     if (res.getResponseCode() === 200) return;
     console.warn('Telegram send failed: HTTP ' + res.getResponseCode() + '; falling back to email');
   }
-  GmailApp.sendEmail(p.getProperty('REMINDER_TO') || Session.getEffectiveUser().getEmail(), 'Rio reminder', text);
+  GmailApp.sendEmail(p.getProperty('REMINDER_TO') || Session.getEffectiveUser().getEmail(), 'GP reminder', text);
 }
 
 /** Run once by hand: checks every 15 minutes. */

@@ -1,5 +1,5 @@
-// Inbox: every capture (typed here; later Telegram, voice from Rio, email) is sorted by the local AI.
-// Stored in this browser; optional sync to Drive (Rio Flow/inbox.rioflow.json).
+// Inbox: every capture (typed here; later Telegram, the GP voice app, email) is sorted by the local AI.
+// Stored in this browser; optional sync to Drive (GP Flow/inbox.rioflow.json).
 import { chatJson } from './ollama';
 
 export const KINDS = ['task', 'idea', 'note', 'event', 'reply'] as const;

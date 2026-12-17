@@ -16,10 +16,10 @@ import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
 
-const DND_TYPE = 'application/x-rioflow-node';
+const DND_TYPE = 'application/x-gpflow-node';
 
-const FORMAT = 'rioflow/v1';
-const LEGACY_FORMATS = ['agentflow/v1'];
+const FORMAT = 'gpflow/v1';
+const LEGACY_FORMATS = ['rioflow/v1', 'agentflow/v1'];
 let seq = 1;
 const newId = () => `n${Date.now().toString(36)}${seq++}`;
 
@@ -68,7 +68,7 @@ function Editor() {
   const [forceCpu, setForceCpuState] = useState(ol.getForceCpu());
   useEffect(() => ol.onAutoCpuFallback(() => {
     setForceCpuState(true);
-    toast('The GPU crashed Ollama, so Rio Flow switched to CPU mode (Force CPU). You can change this under AI.');
+    toast('The GPU crashed Ollama, so GP Flow switched to CPU mode (Force CPU). You can change this under AI.');
   }), []);
 
   const refreshModels = useCallback(async () => {
@@ -84,7 +84,7 @@ function Editor() {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, text }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 8000);
-    if ('Notification' in window && Notification.permission === 'granted') new Notification('Rio Flow', { body: text.slice(0, 200) });
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('GP Flow', { body: text.slice(0, 200) });
   };
 
   const runAll = async () => {
@@ -208,7 +208,7 @@ function Editor() {
   const doc = () => ({ format: FORMAT, name, nodes: nodes.map(({ selected, dragging, measured, ...n }: any) => ({ ...n, data: { ...n.data, run: undefined } })), edges });
 
   const open = (d: any, id?: string) => {
-    if (d?.format !== FORMAT && !LEGACY_FORMATS.includes(d?.format)) throw new Error('Not a Rio Flow workflow');
+    if (d?.format !== FORMAT && !LEGACY_FORMATS.includes(d?.format)) throw new Error('Not a GP Flow workflow');
     setName(d.name || 'Untitled'); setNodes(d.nodes || []); setEdges(d.edges || []); setFileId(id);
   };
 
@@ -223,7 +223,7 @@ function Editor() {
     <div className={'af-app' + (fileOver ? ' file-over' : '')} onDragOver={onPageDragOver} onDrop={onPageDrop}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setFileOver(false); }}>
       <header className="af-bar">
-        <span className="af-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28" /><strong>Rio <span>Flow</span></strong></span>
+        <span className="af-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28" /><strong>GP <span>Flow</span></strong></span>
         <nav className="af-tabs" aria-label="Views">
           <button className={view === 'flows' ? 'on' : ''} onClick={() => setView('flows')}>Flows</button>
           <button className={view === 'inbox' ? 'on' : ''} onClick={() => setView('inbox')}>Inbox</button>
@@ -312,7 +312,7 @@ function Editor() {
             </>
           ) : files ? (
             <>
-              <h3>Drive: Rio Flow/</h3>
+              <h3>Drive: GP Flow/</h3>
               {files.length === 0 && <p>No workflows yet.</p>}
               {files.map((f) => (
                 <button key={f.id} onClick={() => run('Loading', async () => { open(await g.loadWorkflow(f.id), f.id); setFiles(null); })}>

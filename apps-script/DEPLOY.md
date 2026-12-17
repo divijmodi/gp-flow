@@ -1,4 +1,4 @@
-# Deploying the Rio Flow Apps Scripts (you do every step yourself)
+# Deploying the GP Flow Apps Scripts (you do every step yourself)
 
 These scripts run 24/7 on Google's servers, free, inside your **project Google account**. They use only
 built-in services (GmailApp, CalendarApp, the Tasks advanced service; UrlFetchApp only if you opt into
@@ -8,7 +8,7 @@ which only your account can read.
 Do this once per script (or put all three files into one project; each has its own trigger installer).
 
 1. Sign in to **https://script.google.com** with the *project* Google account (not a personal one).
-2. **New project**. Rename it (top left), e.g. `Rio morning digest`.
+2. **New project**. Rename it (top left), e.g. `GP morning digest`.
 3. Delete the sample code in `Code.gs` and paste the content of the `.gs` file from this folder
    (`morning-digest.gs`, `reminders.gs` or `inbox-labels.gs`). Save (Ctrl+S).
 4. **Tasks API** (for `morning-digest.gs` and `reminders.gs`): left sidebar → **Services** (+) →
@@ -39,4 +39,4 @@ Do this once per script (or put all three files into one project; each has its o
 |---|---|---|---|
 | `morning-digest.gs` | daily 07:00 | emails today's events, due/overdue tasks, unread important mail; optional Telegram copy | change anything |
 | `reminders.gs` | every 15 min | reminds about events in the next 30 min and tasks due today, once each | change anything |
-| `inbox-labels.gs` | every 10 min | adds `Rio/*` labels by keyword rules (`LABEL_RULES` to override) | delete, archive or reply |
+| `inbox-labels.gs` | every 10 min | adds `GP/*` labels by keyword rules (`LABEL_RULES` to override) | delete, archive or reply |

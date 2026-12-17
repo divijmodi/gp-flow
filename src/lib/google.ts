@@ -2,7 +2,9 @@
 // The access token lives in memory only: never stored, logged or sent anywhere but Google APIs.
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const FOLDER_NAME = 'Rio Flow';
+const FOLDER_NAME = 'GP Flow';
+/** Older names of the app folder. Files there are still listed and opened. */
+const LEGACY_FOLDERS = ['GP Flow'];
 export const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 export const hasClientId = () => !!CLIENT_ID && !CLIENT_ID.startsWith('YOUR_');
 
@@ -81,11 +83,24 @@ async function ensureFolder(): Promise<string> {
   return (folderId = c.id as string);
 }
 
+let legacyIds: string[] | null = null;
+async function legacyFolders(): Promise<string[]> {
+  if (legacyIds) return legacyIds;
+  const names = LEGACY_FOLDERS.map((n) => `name='${n}'`).join(' or ');
+  const query = `(${names}) and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&fields=files(id)`)).json();
+  return (legacyIds = (r.files || []).map((f: any) => f.id as string));
+}
+/** Drive query part matching files in the app folder or any older one. */
+async function inAppFolders(): Promise<string> {
+  const ids = [await ensureFolder(), ...(await legacyFolders())];
+  return '(' + ids.map((id) => `'${id}' in parents`).join(' or ') + ')';
+}
+
 export type DriveFile = { id: string; name: string; modifiedTime: string };
 
 export async function listWorkflows(): Promise<DriveFile[]> {
-  const parent = await ensureFolder();
-  const query = `'${parent}' in parents and trashed=false and mimeType='application/json'`;
+  const query = `${await inAppFolders()} and trashed=false and mimeType='application/json'`;
   const r = await (
     await api(
       `https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`,
@@ -121,12 +136,7 @@ export async function loadWorkflow(fileId: string): Promise<any> {
 // ---- Encrypted vault file in Drive (ciphertext only; the password never leaves the browser) ----
 export const VAULT_FILE = 'vault.rioflow.json';
 
-async function findVaultId(): Promise<string | null> {
-  const parent = await ensureFolder();
-  const query = `'${parent}' in parents and trashed=false and name='${VAULT_FILE}'`;
-  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&fields=files(id)`)).json();
-  return r.files?.[0]?.id ?? null;
-}
+const findVaultId = () => findFile(VAULT_FILE);
 export async function saveVaultToDrive(file: unknown): Promise<void> {
   await saveWorkflow(VAULT_FILE, file, (await findVaultId()) ?? undefined);
 }
@@ -138,9 +148,8 @@ export async function loadVaultFromDrive(): Promise<any | null> {
 // ---- Inbox sync ----
 export const INBOX_FILE = 'inbox.rioflow.json';
 async function findFile(name: string): Promise<string | null> {
-  const parent = await ensureFolder();
-  const query = `'${parent}' in parents and trashed=false and name='${name}'`;
-  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&fields=files(id)`)).json();
+  const query = `${await inAppFolders()} and trashed=false and name='${name}'`;
+  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id)`)).json();
   return r.files?.[0]?.id ?? null;
 }
 export async function loadInboxFromDrive(): Promise<any[] | null> {
@@ -148,5 +157,5 @@ export async function loadInboxFromDrive(): Promise<any[] | null> {
   return id ? ((await loadWorkflow(id))?.items ?? []) : null;
 }
 export async function saveInboxToDrive(items: unknown[]): Promise<void> {
-  await saveWorkflow(INBOX_FILE, { format: 'rioflow-inbox/v1', items }, (await findFile(INBOX_FILE)) ?? undefined);
+  await saveWorkflow(INBOX_FILE, { format: 'gpflow-inbox/v1', items }, (await findFile(INBOX_FILE)) ?? undefined);
 }

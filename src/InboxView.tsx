@@ -132,7 +132,7 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
         <Section title="Due today" items={dueToday} approve={approve} onDelete={del} />
         <Section title="Replies waiting" items={replies} approve={approve} onDelete={del} />
         <Section title="Ideas from today" items={ideas} approve={approve} onDelete={del} />
-        <p className="af-hint">Filing into Google Tasks, Calendar and an Ideas sheet comes in the next phase; for now everything stays in the Rio Flow inbox.</p>
+        <p className="af-hint">Filing into Google Tasks, Calendar and an Ideas sheet comes in the next phase; for now everything stays in the GP Flow inbox.</p>
       </div>
     );
   }

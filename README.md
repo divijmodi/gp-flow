@@ -1,6 +1,6 @@
-# Rio Flow
+# GP Flow
 
-<img src="public/logo.svg" width="72" alt="Rio Flow logo">
+<img src="public/logo.svg" width="72" alt="GP Flow logo">
 
 A free, n8n-style visual builder for AI agents, running on local Ollama and saving to your own
 Google Drive. See [PLAN.md](PLAN.md). This is **Phase 1**: canvas, Google sign-in, save/load in Drive,
@@ -39,9 +39,9 @@ The drive's launcher (Start Rio.bat) already sets this.
 On the online site, Chrome and Edge may block it from reaching the AI on your computer. If **AI** shows ⚠:
 click the icon left of the address bar → Site settings → **Local network access** → Allow, then reload.
 Ad blockers or Brave Shields can block it too. If the model list cannot load, you can still type a model
-name (for example `qwen2.5:3b`); Rio Flow remembers the last one you used.
+name (for example `qwen2.5:3b`); GP Flow remembers the last one you used.
 
-If the graphics driver crashes Ollama, turn on **Force CPU (num_gpu=0)** under **AI**. Rio Flow also
+If the graphics driver crashes Ollama, turn on **Force CPU (num_gpu=0)** under **AI**. GP Flow also
 switches it on by itself the first time it sees a GPU crash. CPU mode is slower (a 3B model can take
 about a minute for its first reply) but works on any laptop.
 
@@ -56,15 +56,15 @@ Sorting runs one item at a time, so it stays usable in CPU mode.
 what is due today or overdue, replies waiting, and today's ideas. Fix anything, then mark it checked.
 
 Items are stored in this browser. When signed in, **Sync with Drive** merges them with
-`Rio Flow/inbox.rioflow.json` (newest change wins). Filing into Google Tasks and Calendar is the next phase.
+`GP Flow/inbox.rioflow.json` (newest change wins). Filing into Google Tasks and Calendar is the next phase.
 
 ### Vault (tokens and keys)
 Click **🔒 Vault** and choose a master password (12+ characters; it cannot be recovered). Add secrets by
 name, e.g. `telegram_bot`. They are encrypted with AES-256-GCM using a key derived from your password
 (PBKDF2-SHA-256, 600,000 rounds). Only the encrypted file is stored: in this browser, and if you choose,
-in Drive as `Rio Flow/vault.rioflow.json` or as a downloaded file. The vault locks after 15 idle minutes.
+in Drive as `GP Flow/vault.rioflow.json` or as a downloaded file. The vault locks after 15 idle minutes.
 
-Use a secret in an HTTP request field as `{{secret.name}}`. Rio Flow asks before sending it, names the
+Use a secret in an HTTP request field as `{{secret.name}}`. GP Flow asks before sending it, names the
 destination, and shows `[secret:name]` instead of the value in every output.
 
 ### Approvals
@@ -99,7 +99,7 @@ Enter or Esc denies.
    No redirect URIs are needed. Ignore the client secret: it is never used.
 5. Copy `.env.example` to `.env.local` (gitignored) and set `VITE_GOOGLE_CLIENT_ID`. Restart `npm run dev`.
 
-Workflows are saved as JSON in a Drive folder named `Rio Flow`. The `drive.file` scope only lets the app
+Workflows are saved as JSON in a Drive folder named `GP Flow`. The `drive.file` scope only lets the app
 see files it created. The access token lives in browser memory only.
 
 ### 2. GitHub repo and Pages
@@ -114,8 +114,16 @@ see files it created. The access token lives in browser memory only.
 4. Each push to `main` deploys to `https://divijmodi.github.io/rio-flow/`.
    (The build uses the repo name as the base path, so name the repo `rio-flow`.)
 
+## Name
+The app is now called **GP Flow** (earlier "Rio Flow", first "AgentFlow"). The GitHub repo is still
+`divijmodi/rio-flow` and the site is still https://divijmodi.github.io/rio-flow/, because renaming the
+repo changes the live URL. That is your call on GitHub (Settings → Repository name). If you rename it,
+the build follows the repo name automatically; then add the new URL to the OAuth origins and OLLAMA_ORIGINS.
+Saved data carries over: old workflow files (`rioflow/v1`, `agentflow/v1`) still import, the old Drive
+folder "Rio Flow" is still read, and this browser's settings, vault and inbox keep working.
+
 ## Folder name
-The project folder is still `E:\AgentFlow` (the old name). It is safe to rename it to `E:\RioFlow`
+The project folder is still `E:\AgentFlow` (the old name). It is safe to rename it to `E:\GPFlow`
 later, when no session or dev server is using it; then update the paths in this README.
 
 ## Secrets

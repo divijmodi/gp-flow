@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rio Flow">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GP Flow">
   <circle cx="32" cy="32" r="29" fill="#E53935"/>
   <circle cx="32" cy="32" r="23" fill="#fff"/>
-  <g stroke="#E53935" stroke-width="4" stroke-linecap="round" fill="none">
-    <path d="M24 44V20h9a7 7 0 0 1 0 14h-9M33 34l9 10"/>
+  <g stroke="#E53935" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M30 24.5A9.5 9.5 0 1 0 30 39.5V32.5h-5"/>
+    <path d="M37 42V22h5.5a5.5 5.5 0 0 1 0 11H37"/>
   </g>
-  <g fill="#fff" stroke="#E53935" stroke-width="3">
-    <circle cx="24" cy="20" r="3.5"/><circle cx="24" cy="44" r="3.5"/><circle cx="42" cy="44" r="3.5"/>
+  <g fill="#fff" stroke="#E53935" stroke-width="2.6">
+    <circle cx="25" cy="32.5" r="2.8"/><circle cx="37" cy="42" r="2.8"/><circle cx="37" cy="22" r="2.8"/>
   </g>
 </svg>

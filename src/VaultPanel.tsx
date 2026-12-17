@@ -97,7 +97,7 @@ export function VaultPanel({ signedIn, approve, onClose }: Props) {
       </form>
       <h3>Backup (encrypted)</h3>
       {signedIn
-        ? <button disabled={busy} onClick={() => act(async () => g.saveVaultToDrive(vault.exportFile()), 'Saved the encrypted vault to Drive (Rio Flow/vault.rioflow.json)')}>Save encrypted copy to Drive</button>
+        ? <button disabled={busy} onClick={() => act(async () => g.saveVaultToDrive(vault.exportFile()), 'Saved the encrypted vault to Drive (GP Flow/vault.rioflow.json)')}>Save encrypted copy to Drive</button>
         : <p className="af-hint">Sign in with Google to keep an encrypted copy in Drive.</p>}
       <button onClick={download}>Download encrypted file</button>
       <button onClick={() => { vault.lock(); setMsg('Locked'); }}>Lock now</button>

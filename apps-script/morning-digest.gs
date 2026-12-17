@@ -1,5 +1,5 @@
 /**
- * Rio Flow: morning digest (Google Apps Script, standalone project).
+ * GP Flow: morning digest (Google Apps Script, standalone project).
  * Emails you (the project account) a summary: today's calendar events, due/overdue Google Tasks,
  * and unread important mail. Optionally also sends it to your Telegram chat.
  *
@@ -42,7 +42,7 @@ function morningDigest() {
 
   var body = lines.join('\n');
   var to = p.getProperty('DIGEST_TO') || Session.getEffectiveUser().getEmail();
-  GmailApp.sendEmail(to, 'Rio morning digest', body);
+  GmailApp.sendEmail(to, 'GP morning digest', body);
   sendTelegram_(body);
 }
 

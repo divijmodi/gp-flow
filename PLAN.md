@@ -1,6 +1,6 @@
-# Rio Flow: plan
+# GP Flow: plan
 
-(Formerly "AgentFlow". The project folder is still `E:\AgentFlow`; it can be renamed later.)
+(Formerly "Rio Flow", first "AgentFlow". Repo and URL keep the name rio-flow for now. The project folder is still `E:\AgentFlow`; it can be renamed later.)
 
 A free, n8n-style visual builder for AI agents and automations. It is a helper project
 to the portable offline assistant in `E:\AI-Companion` (a separate build).
@@ -45,7 +45,7 @@ templates, an encrypted credentials vault, version history and run history in Dr
 and approval prompts before any action that changes something (file writes, code, browser clicks).
 
 ## Personal assistant hub
-Rio Flow is also the owner's personal assistant: everything from a message to a task to an idea is
+GP Flow is also the owner's personal assistant: everything from a message to a task to an idea is
 captured, sorted by the local AI and filed in the owner's Google account. All free; no Gemini, OpenAI
 or Claude APIs; the AI is local Ollama.
 
@@ -53,12 +53,12 @@ or Claude APIs; the AI is local Ollama.
   when its feature is built): Gmail (read, summarize, draft; sending always needs approval), Calendar,
   Google Tasks, Drive/Docs/Sheets.
 - **Cloud runner on Google Apps Script** (free, runs 24/7 even when the laptop is off): scheduled jobs such
-  as a morning digest, inbox triage labels and reminders. Rio Flow exports simple flows as Apps Script code;
+  as a morning digest, inbox triage labels and reminders. GP Flow exports simple flows as Apps Script code;
   the owner pastes and deploys it in their own account.
 - **Telegram bot** as the mobile chat with the assistant: text, voice notes, ideas, tasks. The owner creates
   the bot with BotFather; the bot token lives only in the encrypted vault. WhatsApp is **not** automated
   through unofficial methods (against WhatsApp's terms).
-- **Inbox model:** every capture (Telegram, voice from Rio, email) is classified by the local AI as Task,
+- **Inbox model:** every capture (Telegram, the GP voice app, email) is classified by the local AI as Task,
   Idea, Note, Event or Reply-needed, then filed to Google Tasks, Calendar, or an Ideas/Notes Sheet or Doc
   in Drive. A **daily review** screen shows what was filed and lets the owner fix or approve items.
 - **Safety:** approval prompts before sending any message, deleting anything, or creating calendar invites

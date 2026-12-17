@@ -118,6 +118,6 @@ goes only to the allow-listed owner chat, so it needs no approval dialog.
 
 ## 5. Setup steps for the owner
 1. Telegram → @BotFather → `/newbot` → copy the token.
-2. Rio Flow → Vault → add secret `telegram_bot_token`, paste the token yourself.
+2. GP Flow → Vault → add secret `telegram_bot_token`, paste the token yourself.
 3. Send any message to your bot; get your chat ID from @userinfobot. Put it in `ownerChatIds`.
 4. Apps Script: follow `apps-script/DEPLOY.md`.
