@@ -7,6 +7,7 @@ export type AFNode = Node<AFData>;
 export const NODE_KINDS = {
   manualTrigger: { title: 'Manual trigger', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { input: '' } },
   chat: { title: 'Chat (Ollama)', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: '', prompt: '{{input}}' } },
+  agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are Rio, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, http_get, get_variable, list_variables', maxSteps: '6' } },
   httpRequest: { title: 'HTTP request', group: 'Tool', color: '#1565c0', inputs: true, defaults: { method: 'GET', url: '', body: '' } },
   ifElse: { title: 'If / else', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { condition: 'not empty' } },
   set: { title: 'Set', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { key: '', value: '' } },

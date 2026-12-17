@@ -58,3 +58,9 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 @keyframes af-pulse { 50% { opacity: .35; } }
 .af-toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 1000; max-width: 360px; }
 .af-toast { background: #fff; border: 1px solid var(--border); border-left: 5px solid var(--red); border-radius: var(--radius); padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.12); white-space: pre-wrap; cursor: pointer; max-height: 200px; overflow: auto; }
+.af-trace { margin: 4px 0 0; padding-left: 18px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow: auto; }
+.af-trace li { word-break: break-word; }
+.af-trace b { text-transform: uppercase; font-size: 10px; color: var(--muted); margin-right: 4px; }
+.af-trace li.call b { color: var(--red); }
+.af-trace li.error { color: var(--red-dark); }
+.af-output summary { cursor: pointer; font-size: 12px; color: var(--muted); }

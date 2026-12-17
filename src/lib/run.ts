@@ -1,9 +1,11 @@
 // In-browser flow runner (Phase 2). Runs nodes in dependency order from trigger nodes.
 import type { Edge } from '@xyflow/react';
 import type { AFNode } from '../nodes/types';
-import { chat } from './ollama';
+import { chat, chatTurn, type AgentMsg } from './ollama';
+import { TOOLS } from './tools';
 
-export type NodeResult = { status: 'ok' | 'error' | 'skipped'; output?: string; error?: string; ms?: number; branch?: string };
+export type TraceStep = { kind: 'thought' | 'call' | 'result' | 'error'; text: string };
+export type NodeResult = { status: 'ok' | 'error' | 'skipped'; output?: string; error?: string; ms?: number; branch?: string; trace?: TraceStep[] };
 export type RunCtx = {
   signal: AbortSignal;
   onNode: (id: string, r: NodeResult | { status: 'running' }) => void;
@@ -83,7 +85,7 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
       r = { status: 'ok', ...(await runNode(node, cfg, input, vars, ctx)) };
     } catch (e: any) {
       if (e?.name === 'AbortError') throw e;
-      r = { status: 'error', error: e?.message || String(e) };
+      r = { status: 'error', error: e?.message || String(e), trace: e?.trace };
     }
     r.ms = Math.round(performance.now() - t0);
     results.set(id, r); ctx.onNode(id, r);
@@ -104,6 +106,41 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
         { role: 'user' as const, content: prompt },
       ];
       return { output: await chat(cfg.model, msgs, ctx.signal) };
+    }
+    case 'agent': {
+      if (!cfg.model) throw new Error('Pick a model');
+      const allowed = (cfg.tools || '').split(/[\s,]+/).filter((t) => TOOLS[t]);
+      const unknown = (cfg.tools || '').split(/[\s,]+/).filter((t) => t && !TOOLS[t]);
+      if (unknown.length) throw new Error(`Unknown tool(s): ${unknown.join(', ')}`);
+      const maxSteps = Math.min(Math.max(parseInt(cfg.maxSteps || '6', 10) || 6, 1), 20);
+      const msgs: AgentMsg[] = [
+        ...(cfg.system ? [{ role: 'system' as const, content: T(cfg.system) }] : []),
+        { role: 'user', content: T(cfg.prompt || '{{input}}') },
+      ];
+      const trace: TraceStep[] = [];
+      const specs = allowed.map((t) => TOOLS[t].spec);
+      for (let step = 0; step < maxSteps; step++) {
+        const reply = await chatTurn(cfg.model, msgs, specs, ctx.signal);
+        msgs.push(reply);
+        if (!reply.tool_calls?.length) return { output: reply.content, trace };
+        if (reply.content) trace.push({ kind: 'thought', text: reply.content });
+        for (const call of reply.tool_calls) {
+          const name = call.function.name;
+          let args: Record<string, any> = {};
+          try { args = typeof call.function.arguments === 'string' ? JSON.parse(call.function.arguments || '{}') : call.function.arguments || {}; }
+          catch { /* leave empty */ }
+          trace.push({ kind: 'call', text: `${name}(${JSON.stringify(args)})` });
+          let out: string;
+          if (!allowed.includes(name)) out = `Error: tool "${name}" is not available`;
+          else {
+            try { out = await TOOLS[name].run(args, { signal: ctx.signal, vars, approve: ctx.approve }); }
+            catch (e: any) { if (e?.name === 'AbortError') throw e; out = `Error: ${e?.message || e}`; }
+          }
+          trace.push({ kind: out.startsWith('Error:') ? 'error' : 'result', text: out.length > 600 ? out.slice(0, 600) + '…' : out });
+          msgs.push({ role: 'tool', content: out, tool_name: name });
+        }
+      }
+      throw Object.assign(new Error(`Agent stopped after ${maxSteps} steps without a final answer`), { trace });
     }
     case 'httpRequest': {
       const method = (cfg.method || 'GET').toUpperCase();

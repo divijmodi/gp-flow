@@ -28,6 +28,8 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
 Press **▶ Run**: the flow starts at the Manual trigger and runs each node in order. Click a node to see
 its output. Chat nodes use Ollama on this computer (default `http://127.0.0.1:11500`, change it under
 **AI** in the toolbar). Nothing goes to a cloud AI. Any HTTP request other than GET asks you first.
+The **AI Agent** node lets the model use read-only tools (calculator, current time, web GET,
+flow variables) and shows each tool call it made; it needs a model that supports tools (qwen2.5, llama3.1).
 
 For the online site to reach Ollama, start Ollama with
 `OLLAMA_ORIGINS=http://127.0.0.1:5173,http://localhost:5173,https://divijmodi.github.io`

@@ -7,6 +7,7 @@ import { NODE_KINDS, nodeTypes, type AFNode, type NodeKind } from './nodes/types
 import * as g from './lib/google';
 import * as ol from './lib/ollama';
 import { runFlow, type NodeResult } from './lib/run';
+import { TOOL_NAMES } from './lib/tools';
 
 const DND_TYPE = 'application/x-rioflow-node';
 
@@ -296,18 +297,23 @@ function Editor() {
                         {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
                       </select>
                     ) : (
-                      <textarea rows={['prompt', 'system', 'body', 'input'].includes(k) ? 4 : 1} value={v} onChange={(e) => set(e.target.value)} />
+                      <textarea rows={['prompt', 'system', 'body', 'input'].includes(k) ? 4 : k === 'tools' ? 2 : 1} value={v} onChange={(e) => set(e.target.value)} />
                     )}
                   </label>
                 );
               })}
               <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
-                {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}</p>
+                {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}
+                {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
               {results[selected.id] && (
                 <div className={'af-output ' + results[selected.id].status}>
                   <h3>Output · {results[selected.id].status}{results[selected.id].ms != null && ` · ${results[selected.id].ms} ms`}
                     {results[selected.id].branch && ` · branch: ${results[selected.id].branch}`}</h3>
                   <pre>{results[selected.id].error || results[selected.id].output || '(empty)'}</pre>
+                  {!!results[selected.id].trace?.length && (
+                    <details open><summary>Tool calls ({results[selected.id].trace!.filter((t) => t.kind === 'call').length})</summary>
+                      <ol className="af-trace">{results[selected.id].trace!.map((t, i) => <li key={i} className={t.kind}><b>{t.kind}</b> {t.text}</li>)}</ol>
+                    </details>)}
                 </div>
               )}
             </>
@@ -333,6 +339,6 @@ function Editor() {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  input: 'Start text', model: 'Model', system: 'System instructions', prompt: 'Prompt',
+  input: 'Start text', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

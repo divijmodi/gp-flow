@@ -66,7 +66,7 @@ or Claude APIs; the AI is local Ollama.
 
 ## Phases
 1. Repo, Pages deploy, canvas, Google sign-in, save and load in Drive (done)
-2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama (Chat, HTTP, If/else, Set, Notify run; Agent node with tools still to do)
+2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama (done: Chat, AI Agent with read-only tools and a tool-call trace, HTTP, If/else, Set, Notify)
 3. Encrypted vault (AES-GCM, key from the master password) and approval prompts (needed by everything below)
 4. Inbox model: capture box, local AI classifier, daily review screen
 5. Google integrations: Tasks and Calendar, then Gmail (read, summarize, draft, approved send), then Docs/Sheets filing
