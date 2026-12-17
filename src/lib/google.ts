@@ -110,7 +110,7 @@ export async function listWorkflows(): Promise<DriveFile[]> {
       `https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`,
     )
   ).json();
-  return (r.files || []).filter((f: DriveFile) => !['vault.rioflow.json', 'inbox.rioflow.json'].includes(f.name) && !f.name.startsWith('kb-'));
+  return (r.files || []).filter((f: DriveFile) => !['vault.rioflow.json', 'inbox.rioflow.json'].includes(f.name) && !f.name.startsWith('kb-') && !f.name.startsWith('versions-'));
 }
 
 export async function saveWorkflow(name: string, data: unknown, fileId?: string): Promise<string> {
@@ -162,4 +162,14 @@ export async function loadInboxFromDrive(): Promise<any[] | null> {
 }
 export async function saveInboxToDrive(items: unknown[]): Promise<void> {
   await saveWorkflow(INBOX_FILE, { format: 'gpflow-inbox/v1', items }, (await findFile(INBOX_FILE)) ?? undefined);
+}
+
+// ---- Workflow version history (one file per flow: versions-<flow id>.json) ----
+export async function loadVersionsFromDrive(flowId: string): Promise<any[] | null> {
+  const id = await findFile(`versions-${flowId}.json`);
+  return id ? ((await loadWorkflow(id))?.versions ?? []) : null;
+}
+export async function saveVersionsToDrive(flowId: string, versions: unknown[]): Promise<void> {
+  const name = `versions-${flowId}.json`;
+  await saveWorkflow(name, { format: 'gpflow-versions/v1', flowId, versions }, (await findFile(name)) ?? undefined);
 }

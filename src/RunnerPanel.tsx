@@ -3,9 +3,9 @@ import * as rn from './lib/runner';
 import * as inbox from './lib/inbox';
 import * as ol from './lib/ollama';
 
-type Props = { flowId: string; flowName: string; getDoc: () => unknown; onClose: () => void; approvals: rn.RunnerApproval[]; refresh: () => void };
+type Props = { flowId: string; flowName: string; getDoc: () => unknown; onSent?: () => void; onClose: () => void; approvals: rn.RunnerApproval[]; refresh: () => void };
 
-export function RunnerPanel({ flowId, flowName, getDoc, onClose, approvals, refresh }: Props) {
+export function RunnerPanel({ flowId, flowName, getDoc, onSent, onClose, approvals, refresh }: Props) {
   const [state, setState] = useState<'checking' | 'down' | 'unpaired' | 'ready'>('checking');
   const [msg, setMsg] = useState('');
   const [code, setCode] = useState('');
@@ -59,7 +59,7 @@ export function RunnerPanel({ flowId, flowName, getDoc, onClose, approvals, refr
                 </div>))}
             </div>)}
           <button className="af-primary" disabled={busy} onClick={() => act(async () => {
-            await rn.saveFlow(flowId, getDoc());
+            await rn.saveFlow(flowId, getDoc()); onSent?.();
             await rn.saveSettings({ ollamaUrl: ol.getOllamaUrl(), forceCpu: ol.getForceCpu(), model: localStorage.getItem('rioflow.inboxModel') || ol.getLastModel() || undefined });
           }, `"${flowName}" is on the runner`)}>{onRunner ? 'Update this flow on the runner' : 'Send this flow to the runner'}</button>
           {onRunner && <button disabled={busy} onClick={() => act(async () => {

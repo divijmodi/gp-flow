@@ -23,6 +23,8 @@ import { ExportScriptDialog } from './ExportScriptDialog';
 import { getTheme, setTheme, type Theme } from './lib/theme';
 import { StatusPanel } from './StatusPanel';
 import * as history from './lib/history';
+import * as versions from './lib/versions';
+import { VersionsPanel } from './VersionsPanel';
 import { Onboarding, ONBOARDED_KEY } from './Onboarding';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
@@ -123,6 +125,7 @@ function Editor() {
   const [stepMode, setStepMode] = useState(false);
   const [paused, setPausedStep] = useState<{ id: string; input: string; go: () => void; stop: () => void } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showVersions, setShowVersions] = useState(false);
   const runAll = (fromId?: string) => runWith(fromId);
   const runWith = async (fromId?: string) => {
     if (running) return;
@@ -316,18 +319,20 @@ function Editor() {
           <button className="af-primary" onClick={() => runAll()} title="Run from the Manual trigger">▶ Run</button>
         )}
         <button className={stepMode ? 'on' : ''} onClick={() => setStepMode((v) => !v)} title="Debugger: pause before each node">⏯ Step</button>
+        <button className={showVersions ? 'on' : ''} title="Version history of this flow"
+          onClick={() => { setShowVersions((v) => !v); setShowHistory(false); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🗂 Versions</button>
         <button className={showHistory ? 'on' : ''} title="Run history"
-          onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🕘 History</button>
+          onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowVersions(false); }}>🕘 History</button>
         </>}
-        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setView('flows'); }}
+        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}
           title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
-        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setView('flows'); }}
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
-          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setShowHistory(false); setView('flows'); }}>
+          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}>
           ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
         <button className={showStatus ? 'on' : ''} title="Status, panic button and approval rules"
-          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setView('flows'); }}>🩺 Status</button>
+          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setShowVersions(false); setView('flows'); }}>🩺 Status</button>
         <button className="af-theme" title={`Theme: ${theme} (click to change)`} aria-label={`Theme: ${theme}`}
           onClick={() => { const next: Theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; setTheme(next); setThemeState(next); }}>
           {theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓'}</button>
@@ -339,7 +344,10 @@ function Editor() {
         ) : (
           <>
             {view === 'flows' && <>
-            <button onClick={() => run('Saving', async () => setFileId(await g.saveWorkflow(`${name}.json`, doc(), fileId)))}>
+            <button onClick={() => run('Saving', async () => {
+              setFileId(await g.saveWorkflow(`${name}.json`, doc(), fileId));
+              if (versions.save(flowId, doc() as any, 'Saved to Drive')) await g.saveVersionsToDrive(flowId, versions.list(flowId)).catch(() => {});
+            })}>
               Save to Drive
             </button>
             <button onClick={() => run('Listing', async () => setFiles(await g.listWorkflows()))}>Open from Drive</button>
@@ -383,7 +391,10 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {showHistory ? (
+          {showVersions ? (
+            <VersionsPanel flowId={flowId} signedIn={signedIn} current={() => doc() as any} onClose={() => setShowVersions(false)}
+              onRestore={(d) => { setName(d.name); setNodes(d.nodes as AFNode[]); setEdges(d.edges); setResults({}); }} />
+          ) : showHistory ? (
             <>
               <h3>🕘 Run history</h3>
               <p className="af-hint">The last 30 runs in this browser, with each step's input and output (secrets hidden). Click one to see it on the canvas.</p>
@@ -399,7 +410,7 @@ function Editor() {
               running?.abort(); g.signOut(); forgetGoogleTokens(); setSignedIn(false); vault.lock();
             }} />
           ) : showRunner ? (
-            <RunnerPanel flowId={flowId} flowName={name} getDoc={doc} onClose={() => setShowRunner(false)}
+            <RunnerPanel flowId={flowId} flowName={name} getDoc={doc} onSent={() => versions.save(flowId, doc() as any, 'Sent to the runner')} onClose={() => setShowRunner(false)}
               approvals={runnerApprovals} refresh={pollApprovals} />
           ) : showVault ? (
             <VaultPanel signedIn={signedIn} approve={approve} onClose={() => setShowVault(false)} />

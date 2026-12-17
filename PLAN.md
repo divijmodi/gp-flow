@@ -75,7 +75,7 @@ or Claude APIs; the AI is local Ollama.
 8. Portable runner: schedules, webhooks, run history (built: runner/ on 127.0.0.1:8800 with pairing, approval queue, run history, Schedule trigger; webhooks still to do)
 9. MCP client: Tool node, stdio bridge, starter pack (built: MCP tool node, runner bridge, starter pack files/memory/thinking)
 10. MCP server: flows as tools, Jarvis integration (built: /mcp on the runner with inbox_add, list_flows, run_flow, get_today, list_approvals, answer_approval)
-11. Polish: templates, debugger, versions (built: templates gallery, dark mode, status panel, panic button, approval rules, setup guide; step debugger and run history built; versions next)
+11. Polish: templates, debugger, versions (built: templates gallery, dark mode, status panel, panic button, approval rules, setup guide; step debugger, run history and version history built)
 
 ## What the owner does
 Create the GitHub repo, create the Google Cloud project (OAuth Client ID) in the project account,
