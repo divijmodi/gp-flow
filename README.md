@@ -24,6 +24,14 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
   Delete key or **Delete selected** removes them.
 - Drop a workflow `.json` file anywhere on the page to import it.
 
+### Debugging
+- **⏯ Step**: turn it on, then ▶ Run. GP Flow pauses before each node and shows its input: *Next step*,
+  *Continue to the end* or *Stop*.
+- Click a node after a run to see its **input and output**. **↻ Run from here** reruns the flow from that
+  node with the input it got last time (handy after fixing a prompt). Variables from earlier nodes are not replayed.
+- **🕘 History**: the last 30 runs in this browser with every step's input and output (vault secrets are
+  shown as `[secret:name]`). Click one to show it on the canvas.
+
 ### More building blocks
 - **Loop (for each)**: connect its *each* handle to the steps to repeat (a JSON list or one item per line;
   `{{vars.item}}`, `{{vars.index}}`); *done* receives the list of results.

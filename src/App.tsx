@@ -22,6 +22,7 @@ import { exportToAppsScript, type Export } from './lib/appsScript';
 import { ExportScriptDialog } from './ExportScriptDialog';
 import { getTheme, setTheme, type Theme } from './lib/theme';
 import { StatusPanel } from './StatusPanel';
+import * as history from './lib/history';
 import { Onboarding, ONBOARDED_KEY } from './Onboarding';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
@@ -118,30 +119,64 @@ function Editor() {
     if ('Notification' in window && Notification.permission === 'granted') new Notification('GP Flow', { body: text.slice(0, 200) });
   };
 
-  const runAll = async () => {
+  // ---- Run, rerun from a node, step-by-step debugger, history ----
+  const [stepMode, setStepMode] = useState(false);
+  const [paused, setPausedStep] = useState<{ id: string; input: string; go: () => void; stop: () => void } | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const runAll = (fromId?: string) => runWith(fromId);
+  const runWith = async (fromId?: string) => {
     if (running) return;
     if (localStorage.getItem('gpflow.paused') === '1') { setStatus('GP Flow is paused (panic button). Resume it in 🩺 Status.'); return; }
     const ac = new AbortController();
-    setRunning(ac); setResults({}); setStatus('Running…');
+    const prev = results;
+    const t0 = Date.now();
+    setRunning(ac); setStatus(fromId ? 'Running from the selected node…' : 'Running…');
+    if (!fromId) setResults({});
     setNodes((ns) => ns.map((n) => ({ ...n, data: { ...n.data, run: undefined } })));
+    // Rerun from a node: a temporary start node feeds it the input it got last time.
+    const START = '__rerun_start';
+    const runNodes = fromId ? [...nodes, { id: START, type: 'manualTrigger', position: { x: 0, y: 0 }, data: { label: 'Rerun', config: {} } } as AFNode] : nodes;
+    const runEdges = fromId ? [...edges, { id: `${START}-${fromId}`, source: START, target: fromId }] : edges;
+    const collected: Record<string, NodeResult> = {};
+    let status: 'ok' | 'error' | 'stopped' = 'ok';
     try {
-      const res = await runFlow(nodes, edges, {
+      const res = await runFlow(runNodes, runEdges, {
         signal: ac.signal,
         onNode: (id, r) => {
+          if (id === START) return;
           setRunState(id, r.status);
-          if (r.status !== 'running') setResults((x) => ({ ...x, [id]: r as NodeResult }));
+          if (r.status !== 'running') { collected[id] = r as NodeResult; setResults((x) => ({ ...x, [id]: r as NodeResult })); }
         },
         // Approval prompt before anything that changes something outside the browser or sends a secret.
         approve,
         notify: toast,
+      }, fromId ? prev[fromId]?.input ?? '' : '', fromId ? [START] : undefined, {
+        beforeNode: stepMode ? (id, input) => id === START ? Promise.resolve() : new Promise<void>((go, stop) => {
+          setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
+          setPausedStep({ id, input, go: () => { setPausedStep(null); go(); }, stop: () => { setPausedStep(null); stop(new DOMException('Stopped', 'AbortError')); } });
+        }) : undefined,
       });
       const errs = [...res.values()].filter((r) => r.status === 'error').length;
+      if (errs) status = 'error';
       setStatus(errs ? `Run finished with ${errs} error(s)` : 'Run finished');
     } catch (e: any) {
+      status = e?.name === 'AbortError' ? 'stopped' : 'error';
       setStatus(e?.name === 'AbortError' ? 'Stopped' : e?.message || String(e));
       setNodes((ns) => ns.map((n) => (n.data.run === 'running' ? { ...n, data: { ...n.data, run: undefined } } : n)));
-    } finally { setRunning(null); }
+    } finally {
+      setRunning(null); setPausedStep(null);
+      const labels = Object.fromEntries(nodes.map((n) => [n.id, n.data.label]));
+      history.add({ id: crypto.randomUUID(), at: new Date(t0).toISOString(), ms: Date.now() - t0, flowId, flowName: name, status,
+        from: fromId ? labels[fromId] : undefined,
+        nodes: Object.fromEntries(Object.entries(collected).map(([id, r]) => [id, { ...r, label: labels[id] }])) });
+    }
   };
+  const showRun = (rec: history.RunRecord) => {
+    setResults(rec.nodes);
+    setNodes((ns) => ns.map((n) => ({ ...n, data: { ...n.data, run: rec.nodes[n.id]?.status } })));
+    setStatus(`Showing the run from ${new Date(rec.at).toLocaleString()}${rec.flowId !== flowId ? ' (a different flow: nodes may not match)' : ''}`);
+  };
+
 
   const onConnect = useCallback((c: Connection) => setEdges((es) => addEdge(c, es)), [setEdges]);
 
@@ -278,18 +313,21 @@ function Editor() {
         {running ? (
           <button className="af-primary" onClick={() => running.abort()}>■ Stop</button>
         ) : (
-          <button className="af-primary" onClick={runAll} title="Run from the Manual trigger">▶ Run</button>
+          <button className="af-primary" onClick={() => runAll()} title="Run from the Manual trigger">▶ Run</button>
         )}
+        <button className={stepMode ? 'on' : ''} onClick={() => setStepMode((v) => !v)} title="Debugger: pause before each node">⏯ Step</button>
+        <button className={showHistory ? 'on' : ''} title="Run history"
+          onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🕘 History</button>
         </>}
-        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setView('flows'); }}
+        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setView('flows'); }}
           title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
-        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setView('flows'); }}
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
-          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setView('flows'); }}>
+          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setShowHistory(false); setView('flows'); }}>
           ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
         <button className={showStatus ? 'on' : ''} title="Status, panic button and approval rules"
-          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setView('flows'); }}>🩺 Status</button>
+          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setView('flows'); }}>🩺 Status</button>
         <button className="af-theme" title={`Theme: ${theme} (click to change)`} aria-label={`Theme: ${theme}`}
           onClick={() => { const next: Theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; setTheme(next); setThemeState(next); }}>
           {theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓'}</button>
@@ -345,7 +383,18 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {showStatus ? (
+          {showHistory ? (
+            <>
+              <h3>🕘 Run history</h3>
+              <p className="af-hint">The last 30 runs in this browser, with each step's input and output (secrets hidden). Click one to see it on the canvas.</p>
+              {history.all().length === 0 && <p className="af-hint">No runs yet.</p>}
+              <ul className="af-secrets">{history.all().map((h) => (
+                <li key={h.id}><button onClick={() => showRun(h)}><span className={'af-run-dot ' + (h.status === 'ok' ? 'ok' : 'error')} /> {h.flowName}</button>
+                  <span className="af-hint">{new Date(h.at).toLocaleString()} · {h.ms} ms{h.from ? ` · from "${h.from}"` : ''}</span></li>))}</ul>
+              <button onClick={() => { history.clear(); setShowHistory(false); }}>Clear history</button>
+              <button onClick={() => setShowHistory(false)}>Close</button>
+            </>
+          ) : showStatus ? (
             <StatusPanel signedIn={signedIn} onGuide={() => setShowGuide(true)} onClose={() => setShowStatus(false)} onPanic={() => {
               running?.abort(); g.signOut(); forgetGoogleTokens(); setSignedIn(false); vault.lock();
             }} />
@@ -419,6 +468,10 @@ function Editor() {
                 {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
               {selected.type === 'mcpTool' && <McpHelper server={selected.data.config?.server || ''} onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {selected.type === 'ragAdd' && <RagFilePicker onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
+              {results[selected.id]?.input !== undefined && (
+                <details className="af-output"><summary>Input to this step</summary><pre>{results[selected.id].input || '(empty)'}</pre></details>)}
+              {results[selected.id] && !running && (
+                <button onClick={() => runAll(selected.id)} title="Run again from this node, with the input it got last time">↻ Run from here</button>)}
               {results[selected.id] && (
                 <div className={'af-output ' + results[selected.id].status}>
                   <h3>Output · {results[selected.id].status}{results[selected.id].ms != null && ` · ${results[selected.id].ms} ms`}
@@ -446,6 +499,16 @@ function Editor() {
         </aside>
       </div>
       )}
+      {paused && (
+        <div className="af-stepbar" role="status">
+          <b>⏸ Paused before “{nodes.find((n) => n.id === paused.id)?.data.label}”</b>
+          <pre>{paused.input.slice(0, 400) || '(no input)'}</pre>
+          <div className="af-modal-actions">
+            <button onClick={paused.stop}>■ Stop</button>
+            <button onClick={() => { setStepMode(false); paused.go(); }}>Continue to the end</button>
+            <button className="af-primary" onClick={paused.go}>Next step ▶</button>
+          </div>
+        </div>)}
       {dialog}
       {showGuide && <Onboarding onClose={() => setShowGuide(false)} openPanel={(p) => {
         setShowGuide(false);
