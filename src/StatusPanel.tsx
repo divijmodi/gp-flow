@@ -8,10 +8,10 @@ import * as activity from './lib/activity';
 import * as rules from './lib/approvalRules';
 
 type Check = { name: string; ok: boolean | null; text: string };
-type Props = { signedIn: boolean; onPanic: () => void; onClose: () => void };
+type Props = { signedIn: boolean; onPanic: () => void; onClose: () => void; onGuide: () => void };
 
 /** Health of every part, the panic button, and approval rules. */
-export function StatusPanel({ signedIn, onPanic, onClose }: Props) {
+export function StatusPanel({ signedIn, onPanic, onClose, onGuide }: Props) {
   const [checks, setChecks] = useState<Check[]>([]);
   const [paused, setPaused] = useState(localStorage.getItem('gpflow.paused') === '1');
   const [list, setList] = useState(rules.rules());
@@ -65,6 +65,7 @@ export function StatusPanel({ signedIn, onPanic, onClose }: Props) {
       <ul className="af-status-list">{checks.map((c) => (
         <li key={c.name}><span className={'af-run-dot ' + (c.ok === true ? 'ok' : c.ok === false ? 'error' : 'skipped')} /> <b>{c.name}</b> <span className="af-hint">{c.text}</span></li>))}</ul>
       <button onClick={refresh}>Check again</button>
+      <button onClick={onGuide}>Open the setup guide</button>
 
       <h3>🛑 Panic button</h3>
       <p className="af-hint">Stops the flow running here, stops Telegram listening, signs out of Google, locks the vault, and tells the

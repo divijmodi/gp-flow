@@ -22,6 +22,7 @@ import { exportToAppsScript, type Export } from './lib/appsScript';
 import { ExportScriptDialog } from './ExportScriptDialog';
 import { getTheme, setTheme, type Theme } from './lib/theme';
 import { StatusPanel } from './StatusPanel';
+import { Onboarding, ONBOARDED_KEY } from './Onboarding';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
@@ -75,6 +76,7 @@ function Editor() {
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const [scriptExport, setScriptExport] = useState<Export | null>(null);
   const [showStatus, setShowStatus] = useState(false);
+  const [showGuide, setShowGuide] = useState(() => !localStorage.getItem(ONBOARDED_KEY));
   const [runnerApprovals, setRunnerApprovals] = useState<rn.RunnerApproval[]>([]);
   const seenApprovals = useRef(new Set<string>());
   const pollApprovals = useCallback(async () => {
@@ -344,7 +346,7 @@ function Editor() {
         </div>
         <aside className="af-inspector">
           {showStatus ? (
-            <StatusPanel signedIn={signedIn} onClose={() => setShowStatus(false)} onPanic={() => {
+            <StatusPanel signedIn={signedIn} onGuide={() => setShowGuide(true)} onClose={() => setShowStatus(false)} onPanic={() => {
               running?.abort(); g.signOut(); forgetGoogleTokens(); setSignedIn(false); vault.lock();
             }} />
           ) : showRunner ? (
@@ -444,6 +446,12 @@ function Editor() {
       </div>
       )}
       {dialog}
+      {showGuide && <Onboarding onClose={() => setShowGuide(false)} openPanel={(p) => {
+        setShowGuide(false);
+        if (p === 'templates' || p === 'inbox') { setView(p); return; }
+        setView('flows'); setShowStatus(false); setShowSettings(false);
+        setShowVault(p === 'vault'); setShowRunner(p === 'runner');
+      }} />}
       {scriptExport && <ExportScriptDialog ex={scriptExport} onClose={() => setScriptExport(null)} />}
       <datalist id="af-models">
         {[...new Set([...models, ...ol.SUGGESTED_MODELS])].map((m) => <option key={m} value={m} />)}

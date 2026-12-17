@@ -100,6 +100,8 @@ runner are on your laptop, so AI features work only on the laptop (or over your 
   `api.example.com`, a tool like `write_file`). Email, Telegram, invitations, deleting and secrets always ask
   you; a rule can only deny them. Rule decisions show in the Activity log.
 - **Theme**: the 🌓 button switches Auto (follows Windows) → Light → Dark.
+- **Setup guide**: shown on the first visit (local AI check, runner pairing, vault, Google, first steps);
+  reopen it from 🩺 Status → "Open the setup guide".
 
 ### Vault (tokens and keys)
 Click **🔒 Vault** and choose a master password (12+ characters; it cannot be recovered). Add secrets by
