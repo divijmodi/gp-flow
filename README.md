@@ -24,6 +24,17 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
   Delete key or **Delete selected** removes them.
 - Drop a workflow `.json` file anywhere on the page to import it.
 
+### More building blocks
+- **Loop (for each)**: connect its *each* handle to the steps to repeat (a JSON list or one item per line;
+  `{{vars.item}}`, `{{vars.index}}`); *done* receives the list of results.
+- **Merge** combines branches (text, JSON list, or the first one). **Wait** pauses up to an hour.
+- **Error handler**: a trigger that runs only when a node fails (`{{vars.error}}`, `{{vars.failed_node}}`).
+- **Code (JavaScript)**: runs in a sandbox with no network or storage and a time limit (a Web Worker in the
+  browser, a separate context on the runner). Use `input`, `json`, `vars`; return the output.
+- **Run another flow**: runs a flow stored on the runner by name and returns its output.
+- **Webhook** trigger (runner only): `POST http://127.0.0.1:8800/hook/<flow id>/<node id>` with the pairing
+  token; the body is the input and the reply is the flow's output. Only this computer can call it.
+
 ### Running flows (local AI)
 Press **▶ Run**: the flow starts at the Manual trigger and runs each node in order. Click a node to see
 its output. Chat nodes use Ollama on this computer (default `http://127.0.0.1:11500`, change it under

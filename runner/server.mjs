@@ -73,7 +73,7 @@ function listFlows() {
   return readdirSync(FLOWS).filter((f) => f.endsWith('.json')).map((f) => {
     const d = readJson(join(FLOWS, f), null); if (!d) return null;
     return { id: d.id, name: d.name, updated: d.updated, nodes: d.nodes?.length || 0,
-      triggers: (d.nodes || []).filter((n) => ['manualTrigger', 'schedule', 'telegramTrigger'].includes(n.type)).map((n) => ({ id: n.id, type: n.type, config: n.data?.config })) };
+      triggers: (d.nodes || []).filter((n) => ['manualTrigger', 'schedule', 'telegramTrigger', 'webhook', 'catch'].includes(n.type)).map((n) => ({ id: n.id, type: n.type, config: n.data?.config })) };
   }).filter(Boolean);
 }
 function findFlow(nameOrId) {
@@ -123,6 +123,16 @@ async function runStored(flow, input = '', startIds, why = 'manual') {
     throw httpErr(500, msg);
   } finally { clearTimeout(timer); running.delete(flow.id); runningAc.delete(flow.id); }
 }
+
+// "Run another flow" node on the runner: runs a stored flow by name or id and returns its output.
+// A flow can't start itself again while it runs, so loops between flows stop with a clear error.
+globalThis.__gpSubflow = async (nameOrId, input) => {
+  const f = findFlow(nameOrId);
+  if (!f) throw new Error(`No flow called "${nameOrId}" on the runner`);
+  const r = await runStored(f, input, undefined, 'subflow');
+  if (r.status !== 'ok' && !r.output) throw new Error(r.errors.join('; ') || 'The flow failed');
+  return r.output;
+};
 
 // ---------- inbox (mirror of the browser's, newest change wins) ----------
 function mergeInbox(items) {
@@ -234,6 +244,14 @@ const server = http.createServer(async (req, res) => {
       if (buf.length < 100) throw httpErr(400, 'No audio');
       const lang = /^[a-z]{2}$/.test(url.searchParams.get('lang') || '') ? url.searchParams.get('lang') : 'auto';
       return send(res, 200, await transcribe(buf, lang));
+    }
+    if ((m = p.match(/^\/hook\/([\w-]{1,64})\/([\w-]{1,64})$/)) && req.method === 'POST') {
+      // Webhook trigger: the request body (text or JSON) is the flow's input; the reply is its output.
+      const flow = findFlow(m[1]); if (!flow) throw httpErr(404, 'No such flow');
+      const node = flow.nodes.find((n) => n.id === m[2] && n.type === 'webhook');
+      if (!node) throw httpErr(404, 'That flow has no Webhook trigger with this id');
+      const body = (await readRaw(req, 1e6)).toString('utf8');
+      return send(res, 200, await runStored(flow, body, [node.id], 'webhook'));
     }
     if (p === '/inbox' && req.method === 'GET') return send(res, 200, readJson(INBOX, []));
     if (p === '/inbox' && req.method === 'PUT') { const b = await readBody(req); return send(res, 200, { count: mergeInbox(b.items).length }); }

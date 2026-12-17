@@ -37,3 +37,13 @@ export const api: McpApi = {
 
 const g = globalThis as any;
 if (!g.__gpMcp) g.__gpMcp = api;
+
+// "Run another flow" in the browser: runs a flow stored on the paired background runner.
+if (!g.__gpSubflow) g.__gpSubflow = async (nameOrId: string, input: string) => {
+  const flows = await rn.listFlows();
+  const f = flows.find((x) => x.id === nameOrId) || flows.find((x) => x.name.toLowerCase() === nameOrId.toLowerCase());
+  if (!f) throw new Error(`No flow called "${nameOrId}" on the runner (send it there with ⚙ Runner)`);
+  const r = await rn.runFlow(f.id, input);
+  if (r.status !== 'ok' && !r.output) throw new Error(r.errors.join('; ') || 'The flow failed');
+  return r.output;
+};

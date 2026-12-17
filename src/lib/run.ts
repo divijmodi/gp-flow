@@ -6,15 +6,16 @@ import { TOOLS } from './tools';
 import * as vault from './vault';
 import * as inboxStore from './inbox';
 import { summarize, toText } from './today';
+import { runCode } from './codeSandbox';
 import { isGoogleNode, runGoogleNode } from '../nodes/googleNodes';
 import { runTelegramNode } from '../nodes/telegramNodes';
 import { runRagNode } from '../nodes/ragNodes';
 
-const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigger' || t === 'schedule';
+const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigger' || t === 'schedule' || t === 'webhook' || t === 'catch';
 
 export type Approval = { title: string; detail: string; danger?: boolean };
 export type TraceStep = { kind: 'thought' | 'call' | 'result' | 'error'; text: string };
-export type NodeResult = { status: 'ok' | 'error' | 'skipped'; output?: string; error?: string; ms?: number; branch?: string; trace?: TraceStep[] };
+export type NodeResult = { status: 'ok' | 'error' | 'skipped'; input?: string; output?: string; error?: string; ms?: number; branch?: string; trace?: TraceStep[] };
 export type RunCtx = {
   signal: AbortSignal;
   onNode: (id: string, r: NodeResult | { status: 'running' }) => void;
@@ -62,14 +63,24 @@ export function evalCondition(cond: string, input: string): boolean {
   throw new Error(`Unknown condition "${c}". Use e.g. "contains: yes", "equals: done", "not empty", "> 5".`);
 }
 
-/** Run a flow. `startIds` limits which trigger nodes start it (the runner uses this); default: every trigger. */
-export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, startInput = '', startIds?: string[]) {
+export type RunOpts = {
+  vars?: Record<string, string>;
+  depth?: number;
+  /** Called before each node runs (debugger): resolve to continue, reject to stop. */
+  beforeNode?: (id: string, input: string) => Promise<void>;
+};
+
+/** Run a flow. `startIds` limits which trigger nodes start it (the runner uses this); default: every trigger
+ *  (except Error handler nodes, which run only when something fails). */
+export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, startInput = '', startIds?: string[], opts: RunOpts = {}) {
+  const depth = opts.depth ?? 0;
+  if (depth > 8) throw new Error('Too many nested loops or sub-flows (more than 8 levels)');
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const incoming = new Map<string, Edge[]>();
   edges.forEach((e) => incoming.set(e.target, [...(incoming.get(e.target) || []), e]));
   // Order: Kahn topological sort over nodes reachable from triggers.
   const reach = new Set<string>();
-  const stack = nodes.filter((n) => isTrigger(n.type) && (!startIds || startIds.includes(n.id))).map((n) => n.id);
+  const stack = nodes.filter((n) => isTrigger(n.type) && (startIds ? startIds.includes(n.id) : n.type !== 'catch')).map((n) => n.id);
   if (!stack.length) throw new Error('Add a Manual or Telegram trigger node to start the flow.');
   while (stack.length) {
     const id = stack.pop()!; if (reach.has(id)) continue; reach.add(id);
@@ -85,39 +96,100 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
   }
 
   const results = new Map<string, NodeResult>();
-  const vars: Record<string, string> = {};
+  const vars: Record<string, string> = opts.vars ?? {};
+  const handled = new Set<string>(); // nodes already run as a loop body
+  const finish = (id: string, r: NodeResult, t0: number) => {
+    // Secret values never appear in outputs, errors or traces.
+    if (r.output) r.output = vault.redact(r.output);
+    if (r.error) r.error = vault.redact(r.error);
+    if (r.input) r.input = vault.redact(r.input);
+    r.trace = r.trace?.map((t) => ({ ...t, text: vault.redact(t.text) }));
+    r.ms = Math.round(performance.now() - t0);
+    results.set(id, r); ctx.onNode(id, r);
+  };
   for (const id of order) {
     if (ctx.signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    if (handled.has(id)) continue;
     const node = byId.get(id)!;
     const cfg = node.data.config || {};
     const ins = (incoming.get(id) || []).filter((e) => reach.has(e.source));
-    // An input edge is live if its source ran ok and (for If/else) took this branch.
+    // An input edge is live if its source ran ok and (for If/else, Loop) took this branch.
     const live = ins.filter((e) => {
       const r = results.get(e.source);
       return r?.status === 'ok' && (!r.branch || (e.sourceHandle ?? 'true') === r.branch);
     });
     if (!isTrigger(node.type) && !live.length) { const r: NodeResult = { status: 'skipped' }; results.set(id, r); ctx.onNode(id, r); continue; }
     const input = isTrigger(node.type) ? startInput : live.map((e) => results.get(e.source)!.output ?? '').join('\n\n');
+    if (opts.beforeNode) await opts.beforeNode(id, input);
     ctx.onNode(id, { status: 'running' });
     const t0 = performance.now();
     let r: NodeResult;
     try {
-      r = { status: 'ok', ...(await runNode(node, cfg, input, vars, ctx)) };
+      if (node.type === 'loop') r = { status: 'ok', ...(await runLoop(node, cfg, input, vars, ctx, nodes, edges, handled, results, depth, opts)) };
+      else if (node.type === 'merge') r = { status: 'ok', output: merge(cfg.mode, live.map((e) => results.get(e.source)!.output ?? '')) };
+      else r = { status: 'ok', ...(await runNode(node, cfg, input, vars, ctx, depth)) };
     } catch (e: any) {
       if (e?.name === 'AbortError') throw e;
       r = { status: 'error', error: e?.message || String(e), trace: e?.trace };
     }
-    // Secret values never appear in outputs, errors or traces.
-    if (r.output) r.output = vault.redact(r.output);
-    if (r.error) r.error = vault.redact(r.error);
-    r.trace = r.trace?.map((t) => ({ ...t, text: vault.redact(t.text) }));
-    r.ms = Math.round(performance.now() - t0);
-    results.set(id, r); ctx.onNode(id, r);
+    r.input = input.length > 20000 ? input.slice(0, 20000) + '…' : input;
+    finish(id, r, t0);
+  }
+
+  // Error handler: if anything failed, run the "Error handler" nodes with a description of the failure.
+  const failed = [...results.entries()].filter(([, r]) => r.status === 'error');
+  const catchers = nodes.filter((n) => n.type === 'catch' && !reach.has(n.id));
+  if (failed.length && catchers.length && !startIds?.some((x) => byId.get(x)?.type === 'catch')) {
+    const text = failed.map(([id, r]) => `${byId.get(id)?.data.label || id}: ${r.error}`).join('\n');
+    vars.error = text; vars.failed_node = byId.get(failed[0][0])?.data.label || failed[0][0];
+    const more = await runFlow(nodes, edges, ctx, text, catchers.map((n) => n.id), { ...opts, vars, depth });
+    more.forEach((r, id) => { if (!results.has(id)) results.set(id, r); });
   }
   return results;
 }
 
-async function runNode(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx): Promise<Partial<NodeResult>> {
+function merge(mode: string | undefined, parts: string[]): string {
+  const m = (mode || 'text').toLowerCase();
+  if (m.startsWith('json')) return JSON.stringify(parts.map((p) => { try { return JSON.parse(p); } catch { return p; } }), null, 2);
+  if (m.startsWith('first')) return parts.find((p) => p.trim()) ?? '';
+  return parts.join('\n\n');
+}
+
+/** Loop: runs the nodes connected to its "each" handle once per item; "done" gets the list of results. */
+async function runLoop(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx,
+  nodes: AFNode[], edges: Edge[], handled: Set<string>, results: Map<string, NodeResult>, depth: number, opts: RunOpts): Promise<Partial<NodeResult>> {
+  const src = template(cfg.items || '{{input}}', input, vars);
+  let items: unknown[];
+  try { const j = JSON.parse(src); items = Array.isArray(j) ? j : [j]; }
+  catch { items = src.split(/\r?\n/).map((l) => l.trim()).filter(Boolean); }
+  const max = Math.min(Math.max(parseInt(cfg.max || '100', 10) || 100, 1), 1000);
+  if (items.length > max) throw new Error(`${items.length} items is more than the limit of ${max} (change "max")`);
+  // Body: everything reachable from the "each" handle.
+  const body = new Set<string>(); const st = edges.filter((e) => e.source === node.id && e.sourceHandle === 'each').map((e) => e.target);
+  while (st.length) { const id = st.pop()!; if (body.has(id) || id === node.id) continue; body.add(id); edges.forEach((e) => { if (e.source === id) st.push(e.target); }); }
+  const START = '__loop_item';
+  const bodyNodes = [{ id: START, type: 'manualTrigger', position: { x: 0, y: 0 }, data: { label: 'Loop item', config: {} } } as AFNode, ...nodes.filter((n) => body.has(n.id))];
+  const bodyEdges = [...edges.filter((e) => body.has(e.source) && body.has(e.target)),
+    ...edges.filter((e) => e.source === node.id && e.sourceHandle === 'each').map((e) => ({ ...e, id: `${e.id}~`, source: START, sourceHandle: undefined }))];
+  const outgoing = new Set(bodyEdges.map((e) => e.source));
+  const out: string[] = [];
+  let last = new Map<string, NodeResult>();
+  for (let i = 0; i < items.length; i++) {
+    if (ctx.signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    const it = items[i];
+    vars.item = typeof it === 'string' ? it : JSON.stringify(it); vars.index = String(i);
+    last = await runFlow(bodyNodes, bodyEdges, { ...ctx, onNode: () => {} }, vars.item, [START], { ...opts, vars, depth: depth + 1 });
+    const failed = [...last.entries()].find(([, r]) => r.status === 'error');
+    if (failed && cfg.onError !== 'continue') throw new Error(`Item ${i + 1}: ${nodes.find((n) => n.id === failed[0])?.data.label}: ${failed[1].error}`);
+    const ends = [...body].filter((id) => !outgoing.has(id) && last.get(id)?.status === 'ok').map((id) => last.get(id)!.output ?? '');
+    out.push(ends.join('\n'));
+  }
+  // Show the last item's results on the body nodes, and don't run them again in the main pass.
+  body.forEach((id) => { handled.add(id); const r = last.get(id) || { status: 'skipped' as const }; results.set(id, r); ctx.onNode(id, r); });
+  return { output: JSON.stringify(out, null, 2), branch: 'done' };
+}
+
+async function runNode(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx, depth = 0): Promise<Partial<NodeResult>> {
   const T = (s: string) => template(s, input, vars);
   if (isGoogleNode(node.type)) return runGoogleNode(node.type, cfg, T, ctx);
   const tgr = await runTelegramNode(node, cfg, input, vars, ctx);
@@ -125,6 +197,8 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
   const rr = await runRagNode(node.type, cfg, T, ctx);
   if (rr) return rr;
   switch (node.type) {
+    case 'webhook':  // In the browser a Webhook trigger runs like a manual one; the runner receives the calls.
+    case 'catch':    // Error handler: its input is the description of what failed.
     case 'schedule': // In the browser a Schedule trigger runs like a manual one; the runner fires it on time.
     case 'manualTrigger':
       // Input given to the run (runner, MCP) wins over the start text typed in the node.
@@ -224,6 +298,26 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       const r = await mcp.call(server, tool, args);
       if (r.isError) throw new Error(r.text.slice(0, 500) || 'The tool reported an error');
       return { output: r.text };
+    }
+    case 'wait': {
+      const secs = Math.min(Math.max(parseFloat(T(cfg.seconds || '5')) || 0, 0), 3600);
+      await new Promise<void>((res, rej) => {
+        const t = setTimeout(res, secs * 1000);
+        ctx.signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Stopped', 'AbortError')); }, { once: true });
+      });
+      return { output: input };
+    }
+    case 'code': {
+      const ms = Math.min(Math.max(parseInt(cfg.timeout || '5', 10) || 5, 1), 60) * 1000;
+      const r = await runCode(cfg.code || 'return input;', input, vars, ms);
+      Object.assign(vars, r.vars);
+      return { output: r.output };
+    }
+    case 'subflow': {
+      const sub = (globalThis as any).__gpSubflow;
+      if (!sub) throw new Error('Sub-flows run flows stored on the background runner: pair it in ⚙ Runner');
+      const name = T(cfg.flow || '').trim(); if (!name) throw new Error('Choose the flow to run (its name or id)');
+      return { output: await sub(name, T(cfg.input || '{{input}}'), depth + 1) };
     }
     case 'jsonParse': {
       // Takes the first JSON object in the input (AI answers often wrap it in text or ```), and saves each

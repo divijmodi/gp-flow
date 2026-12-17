@@ -10,12 +10,19 @@ export type AFNode = Node<AFData>;
 const BASE_KINDS = {
   manualTrigger: { title: 'Manual trigger', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { input: '' } },
   schedule: { title: 'Schedule', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { when: 'every day at 08:00', input: '', enabled: 'yes' } },
+  webhook: { title: 'Webhook', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { input: '' } },
+  catch: { title: 'Error handler', group: 'Trigger', color: '#b71c1c', inputs: false, defaults: {} as Record<string, string> },
   chat: { title: 'Chat (Ollama)', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: '', prompt: '{{input}}' } },
   agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are GP, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, http_get, get_variable, list_variables, search_knowledge', maxSteps: '6' } },
   httpRequest: { title: 'HTTP request', group: 'Tool', color: '#1565c0', inputs: true, defaults: { method: 'GET', url: '', headers: '', body: '' } },
   mcpTool: { title: 'MCP tool', group: 'Tool', color: '#5e35b1', inputs: true, defaults: { server: 'runner:files', tool: '', args: '{}' } },
   jsonParse: { title: 'Parse JSON', group: 'Data', color: '#00897b', inputs: true, defaults: { prefix: '' } },
   today: { title: 'Today overview', group: 'Data', color: '#00897b', inputs: true, defaults: { google: 'no' } },
+  loop: { title: 'Loop (for each)', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { items: '{{input}}', max: '100', onError: 'stop' } },
+  merge: { title: 'Merge', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { mode: 'text' } },
+  wait: { title: 'Wait', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { seconds: '5' } },
+  code: { title: 'Code (JavaScript)', group: 'Tool', color: '#1565c0', inputs: true, defaults: { code: '// input (text), json (parsed input), vars\nreturn input.toUpperCase();', timeout: '5' } },
+  subflow: { title: 'Run another flow', group: 'Tool', color: '#1565c0', inputs: true, defaults: { flow: '', input: '{{input}}' } },
   ifElse: { title: 'If / else', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { condition: 'not empty' } },
   set: { title: 'Set', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { key: '', value: '' } },
   notify: { title: 'Notify', group: 'Output', color: '#c62828', inputs: true, defaults: { message: '{{input}}' } },
@@ -40,6 +47,13 @@ function makeNode(kind: BaseKind) {
           <>
             <Handle id="true" type="source" position={Position.Right} style={{ top: '35%' }} />
             <Handle id="false" type="source" position={Position.Right} style={{ top: '75%' }} />
+          </>
+        ) : kind === 'loop' ? (
+          <>
+            <Handle id="each" type="source" position={Position.Right} style={{ top: '35%' }} title="each item" />
+            <span className="af-handle-label" style={{ top: '35%' }}>each</span>
+            <Handle id="done" type="source" position={Position.Right} style={{ top: '75%' }} title="when all items are done" />
+            <span className="af-handle-label" style={{ top: '75%' }}>done</span>
           </>
         ) : (
           <Handle type="source" position={Position.Right} />
