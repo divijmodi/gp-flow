@@ -3,19 +3,31 @@ import type { Edge } from '@xyflow/react';
 import type { AFNode } from '../nodes/types';
 import { chat, chatTurn, type AgentMsg } from './ollama';
 import { TOOLS } from './tools';
+import * as vault from './vault';
 
+export type Approval = { title: string; detail: string; danger?: boolean };
 export type TraceStep = { kind: 'thought' | 'call' | 'result' | 'error'; text: string };
 export type NodeResult = { status: 'ok' | 'error' | 'skipped'; output?: string; error?: string; ms?: number; branch?: string; trace?: TraceStep[] };
 export type RunCtx = {
   signal: AbortSignal;
   onNode: (id: string, r: NodeResult | { status: 'running' }) => void;
-  approve: (what: string) => Promise<boolean>;
+  /** Ask the owner before anything that changes something or sends a secret. Resolves false if denied. */
+  approve: (a: Approval) => Promise<boolean>;
   notify: (msg: string) => void;
 };
 
-/** Replace {{input}} and {{vars.name}}. Plain text substitution only; nothing is evaluated. */
-export function template(s: string, input: string, vars: Record<string, string>) {
-  return (s || '').replace(/\{\{\s*(input|vars\.([\w-]+))\s*\}\}/g, (_m, all, v) => (all === 'input' ? input : vars[v] ?? ''));
+/** Replace {{input}} and {{vars.name}}. Plain text substitution only; nothing is evaluated.
+ *  {{secret.name}} is resolved only where allowSecrets is passed (HTTP request fields). */
+export function template(s: string, input: string, vars: Record<string, string>, allowSecrets = false, used?: Set<string>) {
+  return (s || '').replace(/\{\{\s*(input|vars\.([\w-]+)|secret\.([\w.-]+))\s*\}\}/g, (m, all, v, sec) => {
+    if (all === 'input') return input;
+    if (v) return vars[v] ?? '';
+    if (!allowSecrets) throw new Error(`{{secret.${sec}}} can only be used in HTTP request fields`);
+    const val = vault.getSecret(sec);
+    if (val === undefined) throw new Error(vault.isUnlocked() ? `No secret named "${sec}" in the vault` : 'Unlock the vault to use secrets');
+    used?.add(sec);
+    return val;
+  });
 }
 
 /** Safe condition mini-language: "contains: x", "equals: x", "starts with: x", "matches: regex", "not empty", "empty", "> n", "< n". */
@@ -87,6 +99,10 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
       if (e?.name === 'AbortError') throw e;
       r = { status: 'error', error: e?.message || String(e), trace: e?.trace };
     }
+    // Secret values never appear in outputs, errors or traces.
+    if (r.output) r.output = vault.redact(r.output);
+    if (r.error) r.error = vault.redact(r.error);
+    r.trace = r.trace?.map((t) => ({ ...t, text: vault.redact(t.text) }));
     r.ms = Math.round(performance.now() - t0);
     results.set(id, r); ctx.onNode(id, r);
   }
@@ -144,11 +160,29 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
     }
     case 'httpRequest': {
       const method = (cfg.method || 'GET').toUpperCase();
-      const url = T(cfg.url);
+      const used = new Set<string>();
+      const S = (s: string) => template(s, input, vars, true, used);
+      const url = S(cfg.url);
       if (!/^https?:\/\//i.test(url)) throw new Error('URL must start with http:// or https://');
-      if (method !== 'GET' && method !== 'HEAD' && !(await ctx.approve(`${method} request to ${url}`)))
-        throw new Error('Not approved');
-      const res = await fetch(url, { method, signal: ctx.signal, ...(method !== 'GET' && method !== 'HEAD' && cfg.body ? { body: T(cfg.body) } : {}) });
+      const headers: Record<string, string> = {};
+      for (const line of S(cfg.headers || '').split(/\r?\n/)) {
+        const i = line.indexOf(':'); if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+      }
+      const hasBody = method !== 'GET' && method !== 'HEAD' && !!cfg.body;
+      const body = hasBody ? S(cfg.body) : undefined;
+      const changes = method !== 'GET' && method !== 'HEAD';
+      if (changes || used.size) {
+        const host = new URL(url).host;
+        const ok = await ctx.approve({
+          title: changes ? `Send a ${method} request to ${host}?` : `Send vault secret(s) to ${host}?`,
+          detail: `${method} ${vault.redact(url)}` +
+            (used.size ? `\nUses secret(s): ${[...used].join(', ')} (values hidden)` : '') +
+            (body ? `\n\nBody:\n${vault.redact(body).slice(0, 500)}` : ''),
+          danger: changes,
+        });
+        if (!ok) throw new Error('Not approved');
+      }
+      const res = await fetch(url, { method, signal: ctx.signal, headers, ...(body !== undefined ? { body } : {}) });
       const text = await res.text();
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
       return { output: text };

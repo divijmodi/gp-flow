@@ -67,7 +67,7 @@ or Claude APIs; the AI is local Ollama.
 ## Phases
 1. Repo, Pages deploy, canvas, Google sign-in, save and load in Drive (done)
 2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama (done: Chat, AI Agent with read-only tools and a tool-call trace, HTTP, If/else, Set, Notify)
-3. Encrypted vault (AES-GCM, key from the master password) and approval prompts (needed by everything below)
+3. Encrypted vault (AES-GCM, key from the master password) and approval prompts (needed by everything below) (done: PBKDF2-SHA-256 600k + AES-256-GCM vault in browser/Drive/file, {{secret.name}} in HTTP nodes with redaction, approval dialog)
 4. Inbox model: capture box, local AI classifier, daily review screen
 5. Google integrations: Tasks and Calendar, then Gmail (read, summarize, draft, approved send), then Docs/Sheets filing
 6. Telegram bot: mobile capture and chat (polling from the runner or Apps Script; token in the vault)

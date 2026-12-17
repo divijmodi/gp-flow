@@ -91,7 +91,7 @@ export async function listWorkflows(): Promise<DriveFile[]> {
       `https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`,
     )
   ).json();
-  return r.files || [];
+  return (r.files || []).filter((f: DriveFile) => f.name !== 'vault.rioflow.json');
 }
 
 export async function saveWorkflow(name: string, data: unknown, fileId?: string): Promise<string> {
@@ -116,4 +116,21 @@ export async function saveWorkflow(name: string, data: unknown, fileId?: string)
 
 export async function loadWorkflow(fileId: string): Promise<any> {
   return (await api(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)).json();
+}
+
+// ---- Encrypted vault file in Drive (ciphertext only; the password never leaves the browser) ----
+export const VAULT_FILE = 'vault.rioflow.json';
+
+async function findVaultId(): Promise<string | null> {
+  const parent = await ensureFolder();
+  const query = `'${parent}' in parents and trashed=false and name='${VAULT_FILE}'`;
+  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&fields=files(id)`)).json();
+  return r.files?.[0]?.id ?? null;
+}
+export async function saveVaultToDrive(file: unknown): Promise<void> {
+  await saveWorkflow(VAULT_FILE, file, (await findVaultId()) ?? undefined);
+}
+export async function loadVaultFromDrive(): Promise<any | null> {
+  const id = await findVaultId();
+  return id ? loadWorkflow(id) : null;
 }

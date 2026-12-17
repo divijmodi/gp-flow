@@ -8,6 +8,9 @@ import * as g from './lib/google';
 import * as ol from './lib/ollama';
 import { runFlow, type NodeResult } from './lib/run';
 import { TOOL_NAMES } from './lib/tools';
+import * as vault from './lib/vault';
+import { useApproval } from './Approval';
+import { VaultPanel } from './VaultPanel';
 
 const DND_TYPE = 'application/x-rioflow-node';
 
@@ -49,6 +52,10 @@ function Editor() {
   const [ollamaMsg, setOllamaMsg] = useState('');
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [showSettings, setShowSettings] = useState(false);
+  const [showVault, setShowVault] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(vault.isUnlocked());
+  useEffect(() => vault.onVaultChange(() => setVaultOpen(vault.isUnlocked())), []);
+  const { approve, dialog } = useApproval();
   const [forceCpu, setForceCpuState] = useState(ol.getForceCpu());
   useEffect(() => ol.onAutoCpuFallback(() => {
     setForceCpuState(true);
@@ -83,8 +90,8 @@ function Editor() {
           setRunState(id, r.status);
           if (r.status !== 'running') setResults((x) => ({ ...x, [id]: r as NodeResult }));
         },
-        // Approval prompt before anything that changes something outside the browser.
-        approve: async (what) => window.confirm(`Rio Flow wants to do this:\n\n${what}\n\nAllow?`),
+        // Approval prompt before anything that changes something outside the browser or sends a secret.
+        approve,
         notify: toast,
       });
       const errs = [...res.values()].filter((r) => r.status === 'error').length;
@@ -221,7 +228,9 @@ function Editor() {
           <button className="af-primary" onClick={runAll} title="Run from the Manual trigger">▶ Run</button>
         )}
         <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}
-          title="Local AI settings">AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
+          title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); }}
+          title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
         <span className="af-spacer" />
         {!g.hasClientId() ? (
           <span className="af-hint">Drive off: add VITE_GOOGLE_CLIENT_ID (see README)</span>
@@ -260,7 +269,9 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {showSettings ? (
+          {showVault ? (
+            <VaultPanel signedIn={signedIn} approve={approve} onClose={() => setShowVault(false)} />
+          ) : showSettings ? (
             <>
               <h3>Local AI (Ollama)</h3>
               <label>Ollama URL<input value={ollamaUrl} onChange={(e) => setOllamaUrlState(e.target.value)}
@@ -306,13 +317,14 @@ function Editor() {
                         {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
                       </select>
                     ) : (
-                      <textarea rows={['prompt', 'system', 'body', 'input'].includes(k) ? 4 : k === 'tools' ? 2 : 1} value={v} onChange={(e) => set(e.target.value)} />
+                      <textarea rows={['prompt', 'system', 'body', 'input', 'headers'].includes(k) ? 4 : k === 'tools' ? 2 : 1} value={v} onChange={(e) => set(e.target.value)} />
                     )}
                   </label>
                 );
               })}
               <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
                 {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}
+                {selected.type === 'httpRequest' && ' Secrets from the vault: {{secret.name}} (you are asked before one is sent).'}
                 {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
               {results[selected.id] && (
                 <div className={'af-output ' + results[selected.id].status}>
@@ -340,6 +352,7 @@ function Editor() {
           )}
         </aside>
       </div>
+      {dialog}
       <div className="af-toasts">{toasts.map((t) => (
         <div key={t.id} className="af-toast" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>{t.text}</div>))}
       </div>
@@ -349,5 +362,5 @@ function Editor() {
 
 const FIELD_LABELS: Record<string, string> = {
   input: 'Start text', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
-  method: 'Method', url: 'URL', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
+  method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

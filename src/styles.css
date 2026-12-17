@@ -66,3 +66,14 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-output summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .af-inspector label.af-check { flex-direction: row; align-items: flex-start; gap: 6px; color: var(--text); }
 .af-check input { margin-top: 2px; }
+.af-inspector form { display: flex; flex-direction: column; gap: 6px; }
+.af-secrets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.af-secrets li { display: flex; align-items: center; gap: 6px; }
+.af-secrets li button { margin-left: auto; padding: 2px 10px; font-size: 12px; }
+.af-modal-bg { position: fixed; inset: 0; background: rgba(20,20,24,.35); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+.af-modal { background: #fff; border-radius: 18px; padding: 20px 22px; width: min(480px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); border-top: 6px solid #F9A825; }
+.af-modal.danger { border-top-color: var(--red); }
+.af-modal h2 { margin: 4px 0 10px; font-size: 17px; }
+.af-modal-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+.af-modal pre { white-space: pre-wrap; word-break: break-word; background: var(--surface); border-radius: 10px; padding: 10px; max-height: 260px; overflow: auto; font-size: 12px; margin: 0 0 14px; }
+.af-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -40,6 +40,20 @@ If the graphics driver crashes Ollama, turn on **Force CPU (num_gpu=0)** under *
 switches it on by itself the first time it sees a GPU crash. CPU mode is slower (a 3B model can take
 about a minute for its first reply) but works on any laptop.
 
+### Vault (tokens and keys)
+Click **🔒 Vault** and choose a master password (12+ characters; it cannot be recovered). Add secrets by
+name, e.g. `telegram_bot`. They are encrypted with AES-256-GCM using a key derived from your password
+(PBKDF2-SHA-256, 600,000 rounds). Only the encrypted file is stored: in this browser, and if you choose,
+in Drive as `Rio Flow/vault.rioflow.json` or as a downloaded file. The vault locks after 15 idle minutes.
+
+Use a secret in an HTTP request field as `{{secret.name}}`. Rio Flow asks before sending it, names the
+destination, and shows `[secret:name]` instead of the value in every output.
+
+### Approvals
+Anything that changes something outside the browser (POST/PUT/PATCH/DELETE requests), sends a secret, or
+deletes from the vault opens an **Approval needed** dialog. Nothing happens until you click **Allow once**;
+Enter or Esc denies.
+
 ## Owner setup (you do these yourself)
 
 ### 1. Google Cloud OAuth client (in the dedicated project Google account)

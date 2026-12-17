@@ -2,7 +2,7 @@
 // Anything that changes something (sending, writing, deleting) will come later and always asks first.
 import type { ToolSpec } from './ollama';
 
-export type ToolCtx = { signal: AbortSignal; vars: Record<string, string>; approve: (what: string) => Promise<boolean> };
+export type ToolCtx = { signal: AbortSignal; vars: Record<string, string>; approve: (a: import('./run').Approval) => Promise<boolean> };
 type Tool = { spec: ToolSpec; run: (args: Record<string, any>, ctx: ToolCtx) => Promise<string> };
 
 const spec = (name: string, description: string, props: Record<string, { type: string; description: string }>, required: string[] = []): ToolSpec =>
