@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
-  ReactFlow, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState,
-  type Connection, type Edge,
+  ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, useReactFlow,
+  SelectionMode, type Connection, type Edge, type IsValidConnection,
 } from '@xyflow/react';
 import { NODE_KINDS, nodeTypes, type AFNode, type NodeKind } from './nodes/types';
 import * as g from './lib/google';
+
+const DND_TYPE = 'application/x-agentflow-node';
 
 const FORMAT = 'agentflow/v1';
 let seq = 1;
@@ -17,6 +19,10 @@ const starter: AFNode[] = [
 const starterEdges: Edge[] = [{ id: 'e1', source: 'start', target: 'chat' }];
 
 export default function App() {
+  return <ReactFlowProvider><Editor /></ReactFlowProvider>;
+}
+
+function Editor() {
   const [nodes, setNodes, onNodesChange] = useNodesState<AFNode>(starter);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(starterEdges);
   const [name, setName] = useState('My workflow');
@@ -24,20 +30,97 @@ export default function App() {
   const [signedIn, setSignedIn] = useState(false);
   const [files, setFiles] = useState<g.DriveFile[] | null>(null);
   const [status, setStatus] = useState('');
-  const selected = nodes.find((n) => n.selected);
+  const [boxSelect, setBoxSelect] = useState(false);
+  const [fileOver, setFileOver] = useState(false);
+  const { screenToFlowPosition } = useReactFlow();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const selectedNodes = nodes.filter((n) => n.selected);
+  const selected = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
 
   const onConnect = useCallback((c: Connection) => setEdges((es) => addEdge(c, es)), [setEdges]);
 
-  const addNode = (kind: NodeKind) => {
+  // Block self-links, duplicate links and cycles.
+  const isValidConnection: IsValidConnection = useCallback((c) => {
+    if (!c.source || !c.target || c.source === c.target) return false;
+    if (edges.some((e) => e.source === c.source && e.target === c.target && (e.sourceHandle ?? null) === (c.sourceHandle ?? null))) return false;
+    const seen = new Set<string>(); const stack = [c.target];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (id === c.source) return false;
+      if (seen.has(id)) continue; seen.add(id);
+      edges.forEach((e) => { if (e.source === id) stack.push(e.target); });
+    }
+    return true;
+  }, [edges]);
+
+  const addNode = (kind: NodeKind, position?: { x: number; y: number }) => {
     const spec = NODE_KINDS[kind];
+    if (!spec) return;
     setNodes((ns) => [
       ...ns.map((n) => ({ ...n, selected: false })),
       {
         id: newId(), type: kind, selected: true,
-        position: { x: 120 + Math.random() * 200, y: 200 + Math.random() * 160 },
+        position: position ?? { x: 120 + Math.random() * 200, y: 200 + Math.random() * 160 },
         data: { label: spec.title, config: { ...spec.defaults } },
       },
     ]);
+  };
+
+  const overCanvas = (x: number, y: number) => {
+    const r = canvasRef.current?.getBoundingClientRect();
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+
+  // Touch / pen fallback for palette drag (HTML5 drag events do not fire on touch).
+  const suppressClick = useRef(false);
+  const touchDrag = useRef<{ kind: NodeKind; ghost: HTMLDivElement; moved: boolean } | null>(null);
+  const onPalettePointerDown = (kind: NodeKind) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse') return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+    const ghost = document.createElement('div');
+    ghost.className = 'af-ghost'; ghost.textContent = NODE_KINDS[kind].title;
+    ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+    document.body.appendChild(ghost);
+    touchDrag.current = { kind, ghost, moved: false };
+  };
+  const onPalettePointerMove = (e: React.PointerEvent) => {
+    const t = touchDrag.current; if (!t) return;
+    t.moved = true; t.ghost.style.left = e.clientX + 'px'; t.ghost.style.top = e.clientY + 'px';
+  };
+  const onPalettePointerUp = (e: React.PointerEvent) => {
+    const t = touchDrag.current; if (!t) return;
+    t.ghost.remove(); touchDrag.current = null;
+    if (t.moved) {
+      suppressClick.current = true;
+      if (overCanvas(e.clientX, e.clientY)) addNode(t.kind, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+    }
+  };
+
+  const onCanvasDragOver = (e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes(DND_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+  };
+  const onCanvasDrop = (e: React.DragEvent) => {
+    const kind = e.dataTransfer.getData(DND_TYPE) as NodeKind;
+    if (!kind) return;
+    e.preventDefault(); e.stopPropagation();
+    addNode(kind, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+  };
+
+  // Drop a workflow .json anywhere on the page to import it.
+  const isFileDrag = (e: React.DragEvent) => e.dataTransfer.types.includes('Files');
+  const onPageDragOver = (e: React.DragEvent) => { if (isFileDrag(e)) { e.preventDefault(); setFileOver(true); } };
+  const onPageDrop = (e: React.DragEvent) => {
+    setFileOver(false);
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    const f = Array.from(e.dataTransfer.files).find((x) => x.name.toLowerCase().endsWith('.json'));
+    if (f) importJson(f); else setStatus('Drop a workflow .json file');
+  };
+
+  const deleteSelected = () => {
+    const ids = new Set(selectedNodes.map((n) => n.id));
+    setNodes((ns) => ns.filter((n) => !ids.has(n.id)));
+    setEdges((es) => es.filter((e) => !e.selected && !ids.has(e.source) && !ids.has(e.target)));
   };
 
   const updateSelected = (patch: Partial<AFNode['data']>) =>
@@ -63,13 +146,17 @@ export default function App() {
   const importJson = (f?: File) => f && run('Importing', async () => open(JSON.parse(await f.text())));
 
   return (
-    <div className="af-app">
+    <div className={'af-app' + (fileOver ? ' file-over' : '')} onDragOver={onPageDragOver} onDrop={onPageDrop}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setFileOver(false); }}>
       <header className="af-bar">
         <strong>AgentFlow</strong>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); }}>New</button>
         <button onClick={exportJson}>Export JSON</button>
         <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
+        <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
+          title="Drag on the canvas to box-select (Shift+drag works anytime)">Box select</button>
+        <button onClick={deleteSelected} disabled={!selectedNodes.length && !edges.some((e) => e.selected)}>Delete selected</button>
         <span className="af-spacer" />
         {!g.hasClientId() ? (
           <span className="af-hint">Drive off: add VITE_GOOGLE_CLIENT_ID (see README)</span>
@@ -90,14 +177,20 @@ export default function App() {
         <aside className="af-palette">
           <h3>Nodes</h3>
           {(Object.keys(NODE_KINDS) as NodeKind[]).map((k) => (
-            <button key={k} onClick={() => addNode(k)} style={{ borderLeftColor: NODE_KINDS[k].color }}>
+            <button key={k} draggable style={{ borderLeftColor: NODE_KINDS[k].color }}
+              onDragStart={(e) => { e.dataTransfer.setData(DND_TYPE, k); e.dataTransfer.effectAllowed = 'copy'; }}
+              onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } addNode(k); }}
+              onPointerDown={onPalettePointerDown(k)} onPointerMove={onPalettePointerMove}
+              onPointerUp={onPalettePointerUp} onPointerCancel={onPalettePointerUp}>
               <small>{NODE_KINDS[k].group}</small> {NODE_KINDS[k].title}
             </button>
           ))}
         </aside>
-        <div className="af-canvas">
+        <div className="af-canvas" ref={canvasRef} onDragOver={onCanvasDragOver} onDrop={onCanvasDrop}>
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange} onConnect={onConnect} fitView deleteKeyCode={['Delete', 'Backspace']}>
+            onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={isValidConnection} fitView
+            deleteKeyCode={['Delete', 'Backspace']} selectionKeyCode="Shift" multiSelectionKeyCode={['Control', 'Meta']}
+            selectionOnDrag={boxSelect} panOnDrag={!boxSelect} selectionMode={SelectionMode.Partial}>
             <Background /><Controls /><MiniMap />
           </ReactFlow>
         </div>
@@ -125,8 +218,10 @@ export default function App() {
               ))}
               <p className="af-hint">Running nodes comes in Phase 2.</p>
             </>
+          ) : selectedNodes.length > 1 ? (
+            <p className="af-hint">{selectedNodes.length} nodes selected. Drag any of them to move all; Delete removes them.</p>
           ) : (
-            <p className="af-hint">Select a node to edit it. Drag between handles to connect. Delete key removes.</p>
+            <p className="af-hint">Drag a node from the left (or click it) onto the canvas. Drop a workflow .json on the page to import. Select a node to edit it. Drag between handles to connect. Delete key removes.</p>
           )}
         </aside>
       </div>

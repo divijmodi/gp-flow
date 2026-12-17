@@ -22,3 +22,9 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-node.selected { box-shadow: 0 0 0 2px #1976d2; }
 .af-node-group { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
 .af-node-label { font-weight: 600; }
+.af-palette button { touch-action: none; user-select: none; cursor: grab; }
+.af-bar button.on { background: #1976d2; color: #fff; border-color: #1976d2; }
+button:disabled { opacity: .5; cursor: default; }
+.af-app.file-over { outline: 3px dashed #1976d2; outline-offset: -3px; }
+.af-ghost { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%);
+  background: #fff; border: 1px solid #1976d2; border-radius: 6px; padding: 6px 12px; opacity: .85; }

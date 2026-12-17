@@ -14,6 +14,14 @@ npm run dev
 ```
 Open http://127.0.0.1:5173. The canvas, JSON import and export work without Google.
 
+### Editing
+- Drag a node from the left palette onto the canvas (click adds it too). Works with touch.
+- Drag nodes to move them. Drag from a node's right dot to another node's left dot to connect;
+  self-links, duplicates and loops are refused.
+- Shift+drag (or turn on **Box select**) to select several nodes; drag one to move them all;
+  Delete key or **Delete selected** removes them.
+- Drop a workflow `.json` file anywhere on the page to import it.
+
 ## Owner setup (you do these yourself)
 
 ### 1. Google Cloud OAuth client (in the dedicated project Google account)
