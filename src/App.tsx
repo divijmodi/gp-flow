@@ -21,6 +21,7 @@ import { McpHelper } from './McpHelper';
 import { exportToAppsScript, type Export } from './lib/appsScript';
 import { ExportScriptDialog } from './ExportScriptDialog';
 import { getTheme, setTheme, type Theme } from './lib/theme';
+import { StatusPanel } from './StatusPanel';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
@@ -73,6 +74,7 @@ function Editor() {
   const [showRunner, setShowRunner] = useState(false);
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const [scriptExport, setScriptExport] = useState<Export | null>(null);
+  const [showStatus, setShowStatus] = useState(false);
   const [runnerApprovals, setRunnerApprovals] = useState<rn.RunnerApproval[]>([]);
   const seenApprovals = useRef(new Set<string>());
   const pollApprovals = useCallback(async () => {
@@ -116,6 +118,7 @@ function Editor() {
 
   const runAll = async () => {
     if (running) return;
+    if (localStorage.getItem('gpflow.paused') === '1') { setStatus('GP Flow is paused (panic button). Resume it in 🩺 Status.'); return; }
     const ac = new AbortController();
     setRunning(ac); setResults({}); setStatus('Running…');
     setNodes((ns) => ns.map((n) => ({ ...n, data: { ...n.data, run: undefined } })));
@@ -276,13 +279,15 @@ function Editor() {
           <button className="af-primary" onClick={runAll} title="Run from the Manual trigger">▶ Run</button>
         )}
         </>}
-        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setView('flows'); }}
+        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setView('flows'); }}
           title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
-        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setView('flows'); }}
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
-          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setView('flows'); }}>
+          onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setView('flows'); }}>
           ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
+        <button className={showStatus ? 'on' : ''} title="Status, panic button and approval rules"
+          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setView('flows'); }}>🩺 Status</button>
         <button className="af-theme" title={`Theme: ${theme} (click to change)`} aria-label={`Theme: ${theme}`}
           onClick={() => { const next: Theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; setTheme(next); setThemeState(next); }}>
           {theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓'}</button>
@@ -338,7 +343,11 @@ function Editor() {
           </ReactFlow>
         </div>
         <aside className="af-inspector">
-          {showRunner ? (
+          {showStatus ? (
+            <StatusPanel signedIn={signedIn} onClose={() => setShowStatus(false)} onPanic={() => {
+              running?.abort(); g.signOut(); forgetGoogleTokens(); setSignedIn(false); vault.lock();
+            }} />
+          ) : showRunner ? (
             <RunnerPanel flowId={flowId} flowName={name} getDoc={doc} onClose={() => setShowRunner(false)}
               approvals={runnerApprovals} refresh={pollApprovals} />
           ) : showVault ? (

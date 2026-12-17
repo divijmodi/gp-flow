@@ -82,11 +82,22 @@ function findFlow(nameOrId) {
   return f ? readJson(flowFile(f.id), null) : null;
 }
 const running = new Set();
+const runningAc = new Map(); // flow id -> AbortController
+// Panic stop: aborts running flows, denies waiting approvals, and pauses everything until resumed.
+const isPaused = () => localStorage.getItem('gpflow.paused') === '1';
+function panic() {
+  for (const ac of runningAc.values()) ac.abort();
+  for (const a of [...approvals.values()]) a.resolve(false);
+  localStorage.setItem('gpflow.paused', '1');
+  log('PANIC: stopped all flows, denied waiting approvals, paused schedules and MCP runs.');
+}
 /** Run a stored flow headless. Starts from its Manual trigger(s), or from the given trigger ids. */
 async function runStored(flow, input = '', startIds, why = 'manual') {
+  if (isPaused()) throw httpErr(423, 'GP Flow is paused (panic button). Resume it in GP Flow → Status.');
   if (running.has(flow.id)) throw httpErr(409, `"${flow.name}" is already running`);
   running.add(flow.id);
   const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 10 * 60_000);
+  runningAc.set(flow.id, ac);
   const t0 = Date.now(); const notes = [];
   const starts = startIds || flow.nodes.filter((n) => n.type === 'manualTrigger').map((n) => n.id);
   // Nodes like "Today overview" read the Inbox: give them the runner's current copy.
@@ -107,10 +118,10 @@ async function runStored(flow, input = '', startIds, why = 'manual') {
     appendFileSync(RUNS, JSON.stringify({ at: new Date().toISOString(), why, id: flow.id, flow: flow.name, status: out.status, ms: out.ms, output: out.output.slice(0, 500), errors }) + '\n');
     return out;
   } catch (e) {
-    const msg = redact(e?.name === 'AbortError' ? 'Stopped after 10 minutes' : e?.message || String(e));
+    const msg = redact(e?.name === 'AbortError' ? (isPaused() ? 'Stopped by the panic button' : 'Stopped after 10 minutes') : e?.message || String(e));
     appendFileSync(RUNS, JSON.stringify({ at: new Date().toISOString(), why, id: flow.id, flow: flow.name, status: 'error', errors: [msg] }) + '\n');
     throw httpErr(500, msg);
-  } finally { clearTimeout(timer); running.delete(flow.id); }
+  } finally { clearTimeout(timer); running.delete(flow.id); runningAc.delete(flow.id); }
 }
 
 // ---------- inbox (mirror of the browser's, newest change wins) ----------
@@ -178,7 +189,7 @@ function answerApproval(id, allow, via = 'app') {
   return true;
 }
 const readRuns = () => (existsSync(RUNS) ? readFileSync(RUNS, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const helpers = { transcribe, checkToken, listFlows, findFlow, runStored, mergeInbox, readInbox: () => readJson(INBOX, []), requestApproval, listApprovals, answerApproval, readRuns, send, readBody, httpErr };
+const helpers = { isPaused, transcribe, checkToken, listFlows, findFlow, runStored, mergeInbox, readInbox: () => readJson(INBOX, []), requestApproval, listApprovals, answerApproval, readRuns, send, readBody, httpErr };
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -190,7 +201,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const p = url.pathname;
 
-    if (p === '/health' && req.method === 'GET') return send(res, 200, { ok: true, name: 'GP Flow runner', version: VERSION, paired: readJson(AUTH, { tokens: [] }).tokens.length > 0 });
+    if (p === '/health' && req.method === 'GET') return send(res, 200, { ok: true, name: 'GP Flow runner', version: VERSION, paired: readJson(AUTH, { tokens: [] }).tokens.length > 0, paused: isPaused() });
     if (p === '/pair' && req.method === 'POST') return send(res, 200, pair(await readBody(req)));
     // Shows a fresh code in the runner window (the code itself is never sent back).
     if (p === '/pairing-code' && req.method === 'POST') { newPairingCode(); return send(res, 200, { ok: true }); }
@@ -199,6 +210,9 @@ const server = http.createServer(async (req, res) => {
     for (const r of extraRoutes) if (await r(req, res, url)) return;
 
     let m;
+    if (p === '/panic' && req.method === 'POST') { panic(); return send(res, 200, { ok: true, paused: true }); }
+    if (p === '/resume' && req.method === 'POST') { localStorage.removeItem('gpflow.paused'); log('Resumed.'); return send(res, 200, { ok: true, paused: false }); }
+    if (p === '/status' && req.method === 'GET') return send(res, 200, { paused: isPaused(), running: [...running], approvals: listApprovals().length, flows: listFlows().length });
     if (p === '/flows' && req.method === 'GET') return send(res, 200, listFlows());
     if ((m = p.match(/^\/flows\/([\w-]{1,64})$/))) {
       if (req.method === 'PUT') {

@@ -90,6 +90,17 @@ runner are on your laptop, so AI features work only on the laptop (or over your 
 - **Activity** (bottom of Daily review): what GP Flow filed or deleted, with **Undo**. Undoing a Google
   task or event deletes it again and asks you first; Ideas sheet rows and Notes doc text are removed by hand.
 
+### Status, panic button and approval rules (🩺 Status)
+- **Status** checks every part: local AI, runner (paused? running flows, waiting approvals), Google, vault,
+  Inbox, the offline app shell and storage.
+- **STOP EVERYTHING** stops the flow running in the tab and Telegram listening, signs out of Google, locks
+  the vault, and tells the runner to stop its flows, deny waiting approvals and pause schedules and MCP runs.
+  Every approval is denied until you press **Resume GP Flow**.
+- **Approval rules** answer some prompts for you when their text appears in the prompt (a site like
+  `api.example.com`, a tool like `write_file`). Email, Telegram, invitations, deleting and secrets always ask
+  you; a rule can only deny them. Rule decisions show in the Activity log.
+- **Theme**: the 🌓 button switches Auto (follows Windows) → Light → Dark.
+
 ### Vault (tokens and keys)
 Click **🔒 Vault** and choose a master password (12+ characters; it cannot be recovered). Add secrets by
 name, e.g. `telegram_bot`. They are encrypted with AES-256-GCM using a key derived from your password

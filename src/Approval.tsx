@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Approval } from './lib/run';
+import * as rules from './lib/approvalRules';
 
 type Pending = Approval & { resolve: (ok: boolean) => void };
 
 /** Promise-based approval dialog. Nothing that changes something runs until the owner clicks Allow. */
 export function useApproval() {
   const [pending, setPending] = useState<Pending | null>(null);
-  const approve = (a: Approval) => new Promise<boolean>((resolve) => setPending({ ...a, resolve }));
+  const approve = (a: Approval) => {
+    if (localStorage.getItem('gpflow.paused') === '1') return Promise.resolve(false); // panic button: deny everything
+    const ruled = rules.decide(a);
+    if (ruled) return Promise.resolve(ruled === 'allow');
+    return new Promise<boolean>((resolve) => setPending({ ...a, resolve }));
+  };
   const close = (ok: boolean) => { pending?.resolve(ok); setPending(null); };
   const dialog = pending ? <ApprovalDialog a={pending} onClose={close} /> : null;
   return { approve, dialog };

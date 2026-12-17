@@ -58,4 +58,7 @@ export async function transcribe(audio: Blob, lang = 'auto'): Promise<{ text: st
 export type McpServerInfo = { id: string; name: string; about?: string; error?: string; tools: { name: string; description?: string; readOnly?: boolean; inputSchema?: any }[] };
 export const mcpServers = () => call<McpServerInfo[]>('/mcp-servers');
 export const mcpCall = (id: string, tool: string, args: unknown) => call<{ text: string; isError: boolean }>(`/mcp-servers/${encodeURIComponent(id)}/call`, { method: 'POST', body: JSON.stringify({ tool, args }) });
+export const status = () => call<{ paused: boolean; running: string[]; approvals: number; flows: number }>('/status');
+export const panic = () => call('/panic', { method: 'POST' });
+export const resume = () => call('/resume', { method: 'POST' });
 export const runs = () => call<RunRecord[]>('/runs');

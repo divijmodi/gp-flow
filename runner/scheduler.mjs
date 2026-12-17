@@ -6,10 +6,11 @@ import { DATA_DIR, toCron, parseCron, matches, minuteKey } from './dist/engine.m
 
 const STATE = join(DATA_DIR, 'schedule-state.json');
 
-export function install({ listFlows, findFlow, runStored, log }) {
+export function install({ listFlows, findFlow, runStored, log, isPaused }) {
   let fired = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
   const bad = new Set();
   const tick = () => {
+    if (isPaused()) return; // panic button: no schedules until resumed
     const now = new Date(); const key = minuteKey(now);
     for (const f of listFlows()) {
       for (const t of f.triggers.filter((x) => x.type === 'schedule' && x.config?.enabled !== 'no')) {
