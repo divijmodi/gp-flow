@@ -91,7 +91,7 @@ export async function listWorkflows(): Promise<DriveFile[]> {
       `https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`,
     )
   ).json();
-  return (r.files || []).filter((f: DriveFile) => f.name !== 'vault.rioflow.json');
+  return (r.files || []).filter((f: DriveFile) => !['vault.rioflow.json', 'inbox.rioflow.json'].includes(f.name));
 }
 
 export async function saveWorkflow(name: string, data: unknown, fileId?: string): Promise<string> {
@@ -133,4 +133,20 @@ export async function saveVaultToDrive(file: unknown): Promise<void> {
 export async function loadVaultFromDrive(): Promise<any | null> {
   const id = await findVaultId();
   return id ? loadWorkflow(id) : null;
+}
+
+// ---- Inbox sync ----
+export const INBOX_FILE = 'inbox.rioflow.json';
+async function findFile(name: string): Promise<string | null> {
+  const parent = await ensureFolder();
+  const query = `'${parent}' in parents and trashed=false and name='${name}'`;
+  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&fields=files(id)`)).json();
+  return r.files?.[0]?.id ?? null;
+}
+export async function loadInboxFromDrive(): Promise<any[] | null> {
+  const id = await findFile(INBOX_FILE);
+  return id ? ((await loadWorkflow(id))?.items ?? []) : null;
+}
+export async function saveInboxToDrive(items: unknown[]): Promise<void> {
+  await saveWorkflow(INBOX_FILE, { format: 'rioflow-inbox/v1', items }, (await findFile(INBOX_FILE)) ?? undefined);
 }

@@ -1,0 +1,165 @@
+import { useEffect, useMemo, useState } from 'react';
+import * as inbox from './lib/inbox';
+import * as g from './lib/google';
+import type { Approval } from './lib/run';
+import type { InboxItem, Kind } from './lib/inbox';
+
+type Props = { models: string[]; signedIn: boolean; approve: (a: Approval) => Promise<boolean>; mode: 'inbox' | 'review' };
+const MODEL_KEY = 'rioflow.inboxModel';
+
+export function InboxView({ models, signedIn, approve, mode }: Props) {
+  const [, force] = useState(0);
+  useEffect(() => inbox.onInboxChange(() => force((n) => n + 1)), []);
+  const [text, setText] = useState('');
+  const [filter, setFilter] = useState<Kind | 'all' | 'done'>('all');
+  const [model, setModelState] = useState(localStorage.getItem(MODEL_KEY) || '');
+  const [syncMsg, setSyncMsg] = useState('');
+  const setModel = (m: string) => { setModelState(m); localStorage.setItem(MODEL_KEY, m); };
+  // Default: a small qwen model if present (fast on CPU), else the first one.
+  useEffect(() => {
+    if (!model && models.length) setModel(models.find((m) => /qwen2\.5:(1\.5|3)b/.test(m)) || models[0]);
+  }, [models, model]);
+  const activeModel = models.includes(model) ? model : null;
+  useEffect(() => { if (activeModel) inbox.sortWaiting(activeModel); }, [activeModel]);
+
+  const capture = () => {
+    const t = text.trim(); if (!t) return;
+    const it = inbox.add(t); setText('');
+    inbox.sort(it.id, activeModel);
+  };
+
+  const sync = async () => {
+    setSyncMsg('Syncing…');
+    try {
+      const remote = await g.loadInboxFromDrive();
+      if (remote) inbox.merge(remote);
+      await g.saveInboxToDrive(inbox.raw());
+      setSyncMsg(`Synced with Drive at ${new Date().toLocaleTimeString()}`);
+    } catch (e: any) { setSyncMsg(e?.message || String(e)); }
+  };
+
+  const items = inbox.all();
+  const shown = useMemo(() => items.filter((i) =>
+    filter === 'all' ? i.status !== 'done' && i.status !== 'archived'
+    : filter === 'done' ? i.status === 'done' || i.status === 'archived'
+    : i.kind === filter && i.status !== 'done' && i.status !== 'archived'), [items, filter]);
+
+  const del = async (i: InboxItem) => {
+    if (await approve({ title: 'Delete this inbox item?', detail: i.title || i.text, danger: true })) inbox.remove(i.id);
+  };
+
+  const captureBox = (
+    <div className="ib-capture">
+      <textarea value={text} rows={2} placeholder="Type anything: a task, an idea, a note, an event, a message to answer… (Enter to add, Shift+Enter for a new line)"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); capture(); } }} />
+      <div className="ib-capture-row">
+        <button className="af-primary" onClick={capture} disabled={!text.trim()}>Add to inbox</button>
+        <label className="ib-model">Sort with
+          <select value={model} onChange={(e) => setModel(e.target.value)}>
+            {!models.length && <option value="">(local AI not reachable: simple rules)</option>}
+            {models.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </label>
+        <span className="af-spacer" />
+        {signedIn ? <button onClick={sync}>Sync with Drive</button> : <span className="af-hint">Stored in this browser. Sign in to sync with Drive.</span>}
+        {syncMsg && <span className="af-hint">{syncMsg}</span>}
+      </div>
+    </div>
+  );
+
+  if (mode === 'review') {
+    const todayNew = items.filter((i) => inbox.capturedToday(i));
+    const toCheck = items.filter((i) => i.status === 'sorted' && !i.reviewed);
+    const overdue = items.filter(inbox.isOverdue);
+    const dueToday = items.filter((i) => inbox.isToday(i) && i.status !== 'done' && i.status !== 'archived');
+    const replies = items.filter((i) => i.kind === 'reply' && i.status !== 'done' && i.status !== 'archived');
+    const ideas = todayNew.filter((i) => i.kind === 'idea');
+    return (
+      <div className="ib-page">
+        <h1>Daily review <span className="af-hint">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span></h1>
+        <div className="ib-stats">
+          <Stat n={todayNew.length} label="captured today" />
+          <Stat n={toCheck.length} label="to check" accent />
+          <Stat n={dueToday.length} label="due today" />
+          <Stat n={overdue.length} label="overdue" accent={overdue.length > 0} />
+          <Stat n={replies.length} label="replies waiting" />
+        </div>
+        <Section title="Check how the AI sorted these" hint="Fix the type or date if needed, then mark as checked."
+          items={toCheck} approve={approve} onDelete={del}
+          action={toCheck.length > 1 ? <button onClick={() => toCheck.forEach((i) => inbox.update(i.id, { reviewed: true }))}>Mark all checked</button> : null} />
+        <Section title="Overdue" items={overdue} approve={approve} onDelete={del} />
+        <Section title="Due today" items={dueToday} approve={approve} onDelete={del} />
+        <Section title="Replies waiting" items={replies} approve={approve} onDelete={del} />
+        <Section title="Ideas from today" items={ideas} approve={approve} onDelete={del} />
+        <p className="af-hint">Filing into Google Tasks, Calendar and an Ideas sheet comes in the next phase; for now everything stays in the Rio Flow inbox.</p>
+      </div>
+    );
+  }
+
+  const count = (k: Kind) => items.filter((i) => i.kind === k && i.status !== 'done' && i.status !== 'archived').length;
+  return (
+    <div className="ib-page">
+      <h1>Inbox</h1>
+      {captureBox}
+      <div className="ib-filters">
+        <Chip on={filter === 'all'} onClick={() => setFilter('all')}>All open</Chip>
+        {inbox.KINDS.map((k) => <Chip key={k} on={filter === k} kind={k} onClick={() => setFilter(k)}>{inbox.KIND_LABEL[k]} {count(k) || ''}</Chip>)}
+        <Chip on={filter === 'done'} onClick={() => setFilter('done')}>Done / archived</Chip>
+      </div>
+      {shown.length === 0 && <p className="af-hint">Nothing here yet.</p>}
+      <div className="ib-list">{shown.map((i) => <Row key={i.id} i={i} onDelete={del} model={activeModel} />)}</div>
+    </div>
+  );
+}
+
+function Stat({ n, label, accent }: { n: number; label: string; accent?: boolean }) {
+  return <div className={'ib-stat' + (accent && n ? ' accent' : '')}><b>{n}</b><span>{label}</span></div>;
+}
+function Chip({ on, kind, onClick, children }: { on: boolean; kind?: Kind; onClick: () => void; children: React.ReactNode }) {
+  return <button className={'ib-chip' + (on ? ' on' : '') + (kind ? ' k-' + kind : '')} onClick={onClick}>{children}</button>;
+}
+function Section({ title, hint, items, onDelete, action }: { title: string; hint?: string; items: InboxItem[]; approve: Props['approve']; onDelete: (i: InboxItem) => void; action?: React.ReactNode }) {
+  if (!items.length) return null;
+  return (
+    <section className="ib-section">
+      <div className="ib-section-head"><h2>{title} <span className="af-hint">{items.length}</span></h2>{action}</div>
+      {hint && <p className="af-hint">{hint}</p>}
+      <div className="ib-list">{items.map((i) => <Row key={i.id} i={i} onDelete={onDelete} review model={null} />)}</div>
+    </section>
+  );
+}
+
+function Row({ i, onDelete, review, model }: { i: InboxItem; onDelete: (i: InboxItem) => void; review?: boolean; model: string | null }) {
+  const set = (p: Partial<InboxItem>) => inbox.update(i.id, p);
+  const closed = i.status === 'done' || i.status === 'archived';
+  return (
+    <div className={'ib-row' + (i.kind ? ' k-' + i.kind : '') + (closed ? ' closed' : '') + (inbox.isOverdue(i) ? ' overdue' : '')}>
+      {i.status === 'sorting' ? <span className="ib-kind sorting">Sorting…</span> : (
+        <select className="ib-kind" value={i.kind || ''} aria-label="Type"
+          onChange={(e) => set({ kind: e.target.value as Kind, sortedBy: 'you', reviewed: true })}>
+          {!i.kind && <option value="">?</option>}
+          {inbox.KINDS.map((k) => <option key={k} value={k}>{inbox.KIND_LABEL[k]}</option>)}
+        </select>)}
+      <div className="ib-main">
+        <input className="ib-title" value={i.title ?? i.text} aria-label="Title" onChange={(e) => set({ title: e.target.value })} />
+        {i.title && i.title !== i.text && <div className="ib-text">{i.text}</div>}
+        <div className="ib-meta">
+          <input type="date" value={i.due || ''} aria-label="Date" onChange={(e) => set({ due: e.target.value || undefined, reviewed: true })} />
+          <input type="time" value={i.time || ''} aria-label="Time" onChange={(e) => set({ time: e.target.value || undefined })} />
+          {!!i.people?.length && <span className="ib-people">👤 {i.people.join(', ')}</span>}
+          <span className="af-hint">{i.source} · {new Date(i.created).toLocaleString()} {i.sortedBy && `· sorted by ${i.sortedBy === 'ai' ? 'local AI' : i.sortedBy}`}</span>
+          {i.error && <span className="af-hint" title={i.error}>⚠ rules used</span>}
+        </div>
+      </div>
+      <div className="ib-actions">
+        {review && !i.reviewed && i.status === 'sorted' && <button onClick={() => set({ reviewed: true })}>✓ Checked</button>}
+        {!closed && <button onClick={() => set({ status: 'done', reviewed: true })} title="Mark done">Done</button>}
+        {!closed && <button onClick={() => set({ status: 'archived', reviewed: true })} title="Archive">Archive</button>}
+        {closed && <button onClick={() => set({ status: 'sorted' })}>Reopen</button>}
+        {!review && model && i.status !== 'sorting' && <button onClick={() => inbox.sort(i.id, model)} title="Sort again with the local AI">Re-sort</button>}
+        <button onClick={() => onDelete(i)} title="Delete">✕</button>
+      </div>
+    </div>
+  );
+}

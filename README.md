@@ -40,6 +40,19 @@ If the graphics driver crashes Ollama, turn on **Force CPU (num_gpu=0)** under *
 switches it on by itself the first time it sees a GPU crash. CPU mode is slower (a 3B model can take
 about a minute for its first reply) but works on any laptop.
 
+### Inbox and daily review
+Open **Inbox** and type anything: a task, an idea, a note, an event or a message you must answer. The local
+AI sorts it into Task, Idea, Note, Event or Reply needed, gives it a short title, and picks out the date,
+time and people. Dates said in words ("tomorrow", "next Monday", "25 Dec") are worked out exactly in code.
+If Ollama is off, simple keyword rules sort it instead, and it is re-sorted when you press **Re-sort**.
+Sorting runs one item at a time, so it stays usable in CPU mode.
+
+**Daily review** shows what you captured today, what the AI sorted that you have not checked yet,
+what is due today or overdue, replies waiting, and today's ideas. Fix anything, then mark it checked.
+
+Items are stored in this browser. When signed in, **Sync with Drive** merges them with
+`Rio Flow/inbox.rioflow.json` (newest change wins). Filing into Google Tasks and Calendar is the next phase.
+
 ### Vault (tokens and keys)
 Click **🔒 Vault** and choose a master password (12+ characters; it cannot be recovered). Add secrets by
 name, e.g. `telegram_bot`. They are encrypted with AES-256-GCM using a key derived from your password

@@ -77,3 +77,42 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-modal-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
 .af-modal pre { white-space: pre-wrap; word-break: break-word; background: var(--surface); border-radius: 10px; padding: 10px; max-height: 260px; overflow: auto; font-size: 12px; margin: 0 0 14px; }
 .af-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.af-tabs { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px; margin-right: 6px; }
+.af-tabs button { border: 0; background: transparent; padding: 5px 14px; }
+.af-tabs button.on { background: var(--red); color: #fff; }
+.af-badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.af-tabs button.on .af-badge { background: #fff; color: var(--red); }
+/* Inbox */
+.ib-page { flex: 1; overflow: auto; padding: 20px max(16px, calc((100% - 900px) / 2)); display: flex; flex-direction: column; gap: 14px; }
+.ib-page h1 { margin: 0; font-size: 22px; display: flex; align-items: baseline; gap: 10px; }
+.ib-capture { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.ib-capture textarea { font: inherit; font-size: 15px; border: 0; resize: vertical; outline: none; }
+.ib-capture-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ib-model { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.ib-model select, .ib-kind { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff; }
+.ib-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.ib-chip.on { background: var(--red); color: #fff; border-color: var(--red); }
+.ib-list { display: flex; flex-direction: column; gap: 8px; }
+.ib-row { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--border); border-left: 5px solid #bbb; border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow); }
+.ib-row.k-task { border-left-color: #1565c0; } .ib-row.k-idea { border-left-color: #F9A825; } .ib-row.k-note { border-left-color: #78909c; }
+.ib-row.k-event { border-left-color: #2e7d32; } .ib-row.k-reply { border-left-color: var(--red); }
+.ib-row.closed { opacity: .6; } .ib-row.overdue .ib-meta input[type=date] { color: var(--red); font-weight: 600; }
+.ib-kind { min-width: 112px; font-size: 12px; }
+.ib-kind.sorting { color: var(--muted); font-size: 12px; padding: 6px 8px; animation: af-pulse 1s infinite; }
+.ib-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ib-title { font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 8px; padding: 2px 6px; margin-left: -6px; }
+.ib-title:hover, .ib-title:focus { border-color: var(--border); outline: none; }
+.ib-text { font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+.ib-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+.ib-meta input { font: inherit; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 1px 4px; color: var(--text); }
+.ib-people { color: var(--text); }
+.ib-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.ib-actions button { padding: 3px 10px; font-size: 12px; }
+.ib-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.ib-stat { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.ib-stat b { font-size: 26px; } .ib-stat span { color: var(--muted); font-size: 12px; }
+.ib-stat.accent { border-color: var(--red); } .ib-stat.accent b { color: var(--red); }
+.ib-section { display: flex; flex-direction: column; gap: 8px; }
+.ib-section-head { display: flex; align-items: center; justify-content: space-between; }
+.ib-section h2 { font-size: 15px; margin: 0; }
+.af-primary:disabled { background: var(--red); color: #fff; border-color: var(--red); }

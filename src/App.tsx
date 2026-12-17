@@ -11,6 +11,8 @@ import { TOOL_NAMES } from './lib/tools';
 import * as vault from './lib/vault';
 import { useApproval } from './Approval';
 import { VaultPanel } from './VaultPanel';
+import { InboxView } from './InboxView';
+import * as inboxStore from './lib/inbox';
 
 const DND_TYPE = 'application/x-rioflow-node';
 
@@ -56,6 +58,11 @@ function Editor() {
   const [vaultOpen, setVaultOpen] = useState(vault.isUnlocked());
   useEffect(() => vault.onVaultChange(() => setVaultOpen(vault.isUnlocked())), []);
   const { approve, dialog } = useApproval();
+  const [view, setView] = useState<'flows' | 'inbox' | 'review'>(() => (localStorage.getItem('rioflow.view') as any) || 'flows');
+  useEffect(() => { localStorage.setItem('rioflow.view', view); }, [view]);
+  const [, bump] = useState(0);
+  useEffect(() => inboxStore.onInboxChange(() => bump((n) => n + 1)), []);
+  const toReview = inboxStore.all().filter((i) => i.status === 'sorted' && !i.reviewed).length;
   const [forceCpu, setForceCpuState] = useState(ol.getForceCpu());
   useEffect(() => ol.onAutoCpuFallback(() => {
     setForceCpuState(true);
@@ -215,6 +222,13 @@ function Editor() {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setFileOver(false); }}>
       <header className="af-bar">
         <span className="af-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28" /><strong>Rio <span>Flow</span></strong></span>
+        <nav className="af-tabs" aria-label="Views">
+          <button className={view === 'flows' ? 'on' : ''} onClick={() => setView('flows')}>Flows</button>
+          <button className={view === 'inbox' ? 'on' : ''} onClick={() => setView('inbox')}>Inbox</button>
+          <button className={view === 'review' ? 'on' : ''} onClick={() => setView('review')}>
+            Daily review{toReview > 0 && <span className="af-badge">{toReview}</span>}</button>
+        </nav>
+        {view === 'flows' && <>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); }}>New</button>
         <button onClick={exportJson}>Export JSON</button>
@@ -227,9 +241,10 @@ function Editor() {
         ) : (
           <button className="af-primary" onClick={runAll} title="Run from the Manual trigger">▶ Run</button>
         )}
-        <button className={showSettings ? 'on' : ''} onClick={() => setShowSettings((v) => !v)}
+        </>}
+        <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setView('flows'); }}
           title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
-        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); }}
+        <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
         <span className="af-spacer" />
         {!g.hasClientId() ? (
@@ -238,15 +253,20 @@ function Editor() {
           <button className="af-primary" onClick={() => run('Signing in', async () => { await g.signIn(); setSignedIn(true); })}>Sign in with Google</button>
         ) : (
           <>
+            {view === 'flows' && <>
             <button onClick={() => run('Saving', async () => setFileId(await g.saveWorkflow(`${name}.json`, doc(), fileId)))}>
               Save to Drive
             </button>
             <button onClick={() => run('Listing', async () => setFiles(await g.listWorkflows()))}>Open from Drive</button>
+            </>}
             <button onClick={() => { g.signOut(); setSignedIn(false); setFiles(null); }}>Sign out</button>
           </>
         )}
         {status && <span className="af-status">{status}</span>}
       </header>
+      {view !== 'flows' ? (
+        <InboxView models={models} signedIn={signedIn} approve={approve} mode={view} />
+      ) : (
       <div className="af-main">
         <aside className="af-palette">
           <h3>Nodes</h3>
@@ -352,6 +372,7 @@ function Editor() {
           )}
         </aside>
       </div>
+      )}
       {dialog}
       <div className="af-toasts">{toasts.map((t) => (
         <div key={t.id} className="af-toast" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>{t.text}</div>))}

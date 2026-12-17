@@ -70,3 +70,17 @@ export async function chatTurn(model: string, messages: AgentMsg[], tools: ToolS
   const m = JSON.parse(text).message || {};
   return { role: 'assistant', content: m.content || '', tool_calls: m.tool_calls };
 }
+
+/** Chat that must answer with JSON matching `schema` (Ollama structured outputs). */
+export async function chatJson<T = any>(model: string, messages: ChatMsg[], schema: object, signal?: AbortSignal): Promise<T> {
+  let r: Response;
+  try {
+    r = await post({ model, messages, format: schema, stream: false, options: { temperature: 0 } }, signal);
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw e;
+    throw new Error(`Cannot reach Ollama at ${getOllamaUrl()}`);
+  }
+  if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json();
+  return JSON.parse(j.message?.content || '{}');
+}
