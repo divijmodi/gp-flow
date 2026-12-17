@@ -44,13 +44,38 @@ Live debugging (per-node input and output, rerun from a node), agent chat panel 
 templates, an encrypted credentials vault, version history and run history in Drive, JSON import and export,
 and approval prompts before any action that changes something (file writes, code, browser clicks).
 
+## Personal assistant hub
+Rio Flow is also the owner's personal assistant: everything from a message to a task to an idea is
+captured, sorted by the local AI and filed in the owner's Google account. All free; no Gemini, OpenAI
+or Claude APIs; the AI is local Ollama.
+
+- **Google integrations** (project Google account, OAuth in the browser, minimal scopes, each added only
+  when its feature is built): Gmail (read, summarize, draft; sending always needs approval), Calendar,
+  Google Tasks, Drive/Docs/Sheets.
+- **Cloud runner on Google Apps Script** (free, runs 24/7 even when the laptop is off): scheduled jobs such
+  as a morning digest, inbox triage labels and reminders. Rio Flow exports simple flows as Apps Script code;
+  the owner pastes and deploys it in their own account.
+- **Telegram bot** as the mobile chat with the assistant: text, voice notes, ideas, tasks. The owner creates
+  the bot with BotFather; the bot token lives only in the encrypted vault. WhatsApp is **not** automated
+  through unofficial methods (against WhatsApp's terms).
+- **Inbox model:** every capture (Telegram, voice from Rio, email) is classified by the local AI as Task,
+  Idea, Note, Event or Reply-needed, then filed to Google Tasks, Calendar, or an Ideas/Notes Sheet or Doc
+  in Drive. A **daily review** screen shows what was filed and lets the owner fix or approve items.
+- **Safety:** approval prompts before sending any message, deleting anything, or creating calendar invites
+  that include other people. All tokens live in the encrypted vault, never in the repo or logs.
+
 ## Phases
-1. Repo, Pages deploy, canvas, Google sign-in, save and load in Drive
+1. Repo, Pages deploy, canvas, Google sign-in, save and load in Drive (done)
 2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama
-3. Portable runner: schedules, webhooks, run history
-4. MCP client: Tool node, stdio bridge, starter pack
-5. MCP server: flows as tools, Jarvis integration
-6. Polish: templates, vault, debugger, versions
+3. Encrypted vault (AES-GCM, key from the master password) and approval prompts (needed by everything below)
+4. Inbox model: capture box, local AI classifier, daily review screen
+5. Google integrations: Tasks and Calendar, then Gmail (read, summarize, draft, approved send), then Docs/Sheets filing
+6. Telegram bot: mobile capture and chat (polling from the runner or Apps Script; token in the vault)
+7. Apps Script cloud runner: export flows (morning digest, triage labels, reminders) for the owner to deploy
+8. Portable runner: schedules, webhooks, run history
+9. MCP client: Tool node, stdio bridge, starter pack
+10. MCP server: flows as tools, Jarvis integration
+11. Polish: templates, debugger, versions
 
 ## What the owner does
 Create the GitHub repo, create the Google Cloud project (OAuth Client ID) in the project account,

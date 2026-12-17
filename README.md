@@ -35,7 +35,7 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
    **Authorized JavaScript origins**:
    - `http://127.0.0.1:5173`
    - `http://localhost:5173`
-   - `https://<your-github-user>.github.io`
+   - `https://divijmodi.github.io` (the live site is https://divijmodi.github.io/rio-flow/)
 
    No redirect URIs are needed. Ignore the client secret: it is never used.
 5. Copy `.env.example` to `.env.local` (gitignored) and set `VITE_GOOGLE_CLIENT_ID`. Restart `npm run dev`.
@@ -46,13 +46,13 @@ see files it created. The access token lives in browser memory only.
 ### 2. GitHub repo and Pages
 1. Create an empty repo on GitHub (e.g. `rio-flow`). Then:
    ```powershell
-   git remote add origin https://github.com/<you>/rio-flow.git
+   git remote add origin https://github.com/divijmodi/rio-flow.git
    git push -u origin main
    ```
 2. Repo **Settings → Pages → Source: GitHub Actions**.
 3. Repo **Settings → Secrets and variables → Actions → Variables** → add `GOOGLE_CLIENT_ID`
    (it is public by design, so a variable is fine).
-4. Each push to `main` deploys to `https://<you>.github.io/rio-flow/`.
+4. Each push to `main` deploys to `https://divijmodi.github.io/rio-flow/`.
    (The build uses the repo name as the base path, so name the repo `rio-flow`.)
 
 ## Folder name
