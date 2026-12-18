@@ -44,8 +44,14 @@ export function VaultPanel({ signedIn, approve, onClose }: Props) {
   const header = (
     <>
       <h3>🔒 Vault</h3>
-      {drive === 'unlocked' && <p className="ob-ok">✓ Using the GP drive vault: the background runner can use its secrets while GP is unlocked (memory only).</p>}
-      {drive === 'locked' && <p className="af-hint">The GP drive vault is connected but locked: unlock GP so the runner can use its secrets.</p>}
+      {drive && drive !== 'not set up' && (
+        <div className="af-output af-drive-main">
+          <b>GP's drive vault is the main vault: add secrets there (GP → Vault). This browser vault is optional.</b>
+          {drive === 'unlocked' && <span className="ob-ok">✓ Connected and unlocked: the background runner can use its secrets (memory only).</span>}
+          {drive === 'locked' && <span className="af-hint">Connected but locked: unlock GP so the runner can use its secrets.</span>}
+          {drive !== 'unlocked' && drive !== 'locked' && <span className="af-hint">GP's vault: {drive}.</span>}
+          {vault.hasVault() && <button className="af-primary" onClick={download}>Download vault file (to import into GP)</button>}
+        </div>)}
       <p className="af-hint">Keeps tokens and keys encrypted (AES-256-GCM, key from your master password).
         Your password is never stored or sent anywhere; if you forget it, the vault cannot be opened.</p>
     </>

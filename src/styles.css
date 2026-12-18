@@ -205,3 +205,4 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 @media (max-width: 760px) { .af-palette-group { flex-direction: row; } .af-palette-group h4, .af-palette-search { display: none; } }
 .af-mob { display: none; }
 @media (max-width: 760px) { .af-lbl { display: none; } .af-mob { display: inline; } }
+.af-drive-main { gap: 6px; border-color: var(--red); }
