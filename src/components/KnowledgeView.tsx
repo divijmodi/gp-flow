@@ -1,4 +1,4 @@
-// Knowledge screen: manage local knowledge bases (Document Q&A). Mounted by App.tsx: see INTEGRATION.md.
+// Knowledge screen: manage local knowledge bases (Document Q&A). Mounted by App.tsx.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as rag from '../lib/rag';
 

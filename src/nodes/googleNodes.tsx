@@ -1,4 +1,4 @@
-// Phase 5: Google Tasks, Calendar and Gmail nodes. Wired in by the main session (see INTEGRATION.md).
+// Google Tasks, Calendar and Gmail nodes. Registered in types.tsx and run.ts.
 // Anything that reaches other people (sending a draft, an event with attendees) asks for approval first.
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { AFNode } from './types';

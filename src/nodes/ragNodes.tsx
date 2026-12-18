@@ -1,4 +1,4 @@
-// Document Q&A nodes (local RAG). Registered from types.tsx / run.ts / tools.ts: see INTEGRATION.md.
+// Document Q&A nodes (local RAG). Registered in types.tsx, run.ts and tools.ts.
 import { useRef, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { AFNode } from './types';

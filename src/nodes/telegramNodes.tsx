@@ -1,4 +1,4 @@
-// Telegram nodes (Phase 6). Registered from App.tsx / types.tsx / run.ts: see INTEGRATION.md.
+// Telegram nodes. Registered in App.tsx, types.tsx and run.ts.
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { AFNode } from './types';
 import type { NodeResult, RunCtx } from '../lib/run';

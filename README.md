@@ -215,7 +215,8 @@ In the editor, **▶ Run** treats a Schedule trigger like a manual one, so you c
 - **Google nodes** (List/Create task, List/Create event, Search/Read email, Create/Send draft) ask for
   Google sign-in the first time and only the permission each needs. Sending a draft and creating an event
   with guests always open an approval first. Enable the Tasks, Calendar and Gmail APIs in your Google Cloud
-  project and add their scopes to the consent screen (see INTEGRATION.md).
+  project (plus Sheets and Docs for Inbox filing) and add the scopes `drive.file`, `tasks`, `calendar.events`,
+  `gmail.readonly` and `gmail.compose` to the consent screen. No client secret is needed.
 - **Telegram:** create a bot with @BotFather, then add its token to the **Vault** as `telegram_bot_token`
   (you paste it yourself). In **Inbox**, enter your own chat ID (from @userinfobot) and press
   **Listen on Telegram**: messages you send the bot land in the Inbox, get sorted, and the bot answers
