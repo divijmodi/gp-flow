@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, useReactFlow,
   SelectionMode, type Connection, type Edge, type IsValidConnection,
@@ -10,31 +10,35 @@ import { runFlow, type NodeResult } from './lib/run';
 import { TOOL_NAMES } from './lib/tools';
 import * as vault from './lib/vault';
 import { useApproval } from './Approval';
-import { VaultPanel } from './VaultPanel';
-import { InboxView } from './InboxView';
-import { RunnerPanel } from './RunnerPanel';
 import * as rn from './lib/runner';
 import { nextRuns } from './lib/schedule';
-import TemplatesView from './components/TemplatesView';
 import './lib/mcpClient';
-import { McpHelper } from './McpHelper';
-import { VisionPicker } from './VisionPicker';
-import { exportToAppsScript, type Export } from './lib/appsScript';
-import { ExportScriptDialog } from './ExportScriptDialog';
+import type { Export } from './lib/appsScript';
 import { getTheme, setTheme, type Theme } from './lib/theme';
-import { StatusPanel } from './StatusPanel';
 import * as history from './lib/history';
 import * as versions from './lib/versions';
-import { VersionsPanel } from './VersionsPanel';
 import * as envs from './lib/envs';
-import { Onboarding, ONBOARDED_KEY } from './Onboarding';
-import DashboardView from './components/DashboardView';
-import { KnowledgeView } from './components/KnowledgeView';
-import { AssistantView } from './AssistantView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
 import * as inboxStore from './lib/inbox';
+
+// Screens and panels load the first time they are opened, so the first page load stays light on a slow drive.
+const VaultPanel = lazy(() => import('./VaultPanel').then((m) => ({ default: m.VaultPanel })));
+const InboxView = lazy(() => import('./InboxView').then((m) => ({ default: m.InboxView })));
+const RunnerPanel = lazy(() => import('./RunnerPanel').then((m) => ({ default: m.RunnerPanel })));
+const TemplatesView = lazy(() => import('./components/TemplatesView'));
+const McpHelper = lazy(() => import('./McpHelper').then((m) => ({ default: m.McpHelper })));
+const VisionPicker = lazy(() => import('./VisionPicker').then((m) => ({ default: m.VisionPicker })));
+const ExportScriptDialog = lazy(() => import('./ExportScriptDialog').then((m) => ({ default: m.ExportScriptDialog })));
+const StatusPanel = lazy(() => import('./StatusPanel').then((m) => ({ default: m.StatusPanel })));
+const VersionsPanel = lazy(() => import('./VersionsPanel').then((m) => ({ default: m.VersionsPanel })));
+const Onboarding = lazy(() => import('./Onboarding').then((m) => ({ default: m.Onboarding })));
+const DashboardView = lazy(() => import('./components/DashboardView'));
+const KnowledgeView = lazy(() => import('./components/KnowledgeView').then((m) => ({ default: m.KnowledgeView })));
+const AssistantView = lazy(() => import('./AssistantView').then((m) => ({ default: m.AssistantView })));
+const ONBOARDED_KEY = 'gpflow.onboarded';
+const Loading = () => <p className="af-hint af-loading">Loading…</p>;
 
 const DND_TYPE = 'application/x-gpflow-node';
 
@@ -329,7 +333,7 @@ function Editor() {
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
         <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New</button>
         <button onClick={exportJson}>Export JSON</button>
-        <button onClick={() => setScriptExport(exportToAppsScript(doc() as any))} title="Run this flow on Google's servers, free, even with the laptop off">Export to Apps Script</button>
+        <button onClick={() => import('./lib/appsScript').then((m) => setScriptExport(m.exportToAppsScript(doc() as any)))} title="Run this flow on Google's servers, free, even with the laptop off">Export to Apps Script</button>
         <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
         <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
           title="Drag on the canvas to box-select (Shift+drag works anytime)">Box select</button>
@@ -385,6 +389,7 @@ function Editor() {
         )}
         {status && <span className="af-status">{status}</span>}
       </header>
+      <Suspense fallback={<Loading />}>
       {view === 'home' ? (
         <DashboardView onOpenInbox={() => setView('inbox')} onOpenTemplates={() => setView('templates')} />
       ) : view === 'templates' ? (
@@ -420,7 +425,7 @@ function Editor() {
             <Background /><Controls /><MiniMap />
           </ReactFlow>
         </div>
-        <aside className="af-inspector">
+        <aside className="af-inspector"><Suspense fallback={<Loading />}>
           {showEnvs ? (
             <>
               <h3>Variable sets</h3>
@@ -560,9 +565,10 @@ function Editor() {
               </div>)}
             <p className="af-hint">Drag a node from the left (or click it) onto the canvas. Drop a workflow .json on the page to import. Select a node to edit it. Drag between handles to connect. Delete key removes. Press ▶ Run to run the flow; click a node to see its output.</p></>
           )}
-        </aside>
+        </Suspense></aside>
       </div>
       )}
+      </Suspense>
       {paused && (
         <div className="af-stepbar" role="status">
           <b>⏸ Paused before “{nodes.find((n) => n.id === paused.id)?.data.label}”</b>
@@ -574,6 +580,7 @@ function Editor() {
           </div>
         </div>)}
       {dialog}
+      <Suspense fallback={null}>
       {showGuide && <Onboarding onClose={() => setShowGuide(false)} openPanel={(p) => {
         setShowGuide(false);
         if (p === 'templates' || p === 'inbox') { setView(p); return; }
@@ -581,6 +588,7 @@ function Editor() {
         setShowVault(p === 'vault'); setShowRunner(p === 'runner');
       }} />}
       {scriptExport && <ExportScriptDialog ex={scriptExport} onClose={() => setScriptExport(null)} />}
+      </Suspense>
       <datalist id="af-models">
         {[...new Set([...models, ...ol.SUGGESTED_MODELS])].map((m) => <option key={m} value={m} />)}
       </datalist>

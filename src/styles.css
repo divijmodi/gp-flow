@@ -185,3 +185,4 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .as-streak { font-weight: 700; color: var(--red); }
 .as-days { display: flex; gap: 3px; } .as-days span { width: 14px; height: 14px; border-radius: 4px; background: var(--border); } .as-days span.on { background: #2e7d32; }
 .af-vision-preview { max-width: 100%; max-height: 160px; border-radius: 10px; border: 1px solid var(--border); object-fit: contain; }
+.af-loading { padding: 16px; }
