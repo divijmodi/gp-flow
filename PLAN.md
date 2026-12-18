@@ -64,18 +64,53 @@ or Claude APIs; the AI is local Ollama.
 - **Safety:** approval prompts before sending any message, deleting anything, or creating calendar invites
   that include other people. All tokens live in the encrypted vault, never in the repo or logs.
 
-## Phases
-1. Repo, Pages deploy, canvas, Google sign-in, save and load in Drive (done)
-2. In-browser execution: Chat, Agent and Logic nodes, plus Ollama (done: Chat, AI Agent with read-only tools and a tool-call trace, HTTP, If/else, Set, Notify)
-3. Encrypted vault (AES-GCM, key from the master password) and approval prompts (needed by everything below) (done: PBKDF2-SHA-256 600k + AES-256-GCM vault in browser/Drive/file, {{secret.name}} in HTTP nodes with redaction, approval dialog)
-4. Inbox model: capture box, local AI classifier, daily review screen (done: browser storage + Drive sync, AI sorting with JSON output and rule fallback, dates in words worked out in code)
-5. Google integrations: Tasks and Calendar, then Gmail (read, summarize, draft, approved send), then Docs/Sheets filing (Tasks, Calendar and Gmail nodes built and wired; Docs/Sheets filing and Inbox filing to Tasks/Calendar/Ideas sheet/Notes doc built (untested until Google sign-in); Docs/Sheets nodes still to do)
-6. Telegram bot: mobile capture and chat (polling from the runner or Apps Script; token in the vault) (built: browser polling works, Telegram trigger/send nodes, Inbox "Listen on Telegram")
-7. Apps Script cloud runner: export flows (morning digest, triage labels, reminders) for the owner to deploy (templates in apps-script/ and "Export to Apps Script" for flows)
-8. Portable runner: schedules, webhooks, run history (built: runner/ on 127.0.0.1:8800 with pairing, approval queue, run history, Schedule trigger; webhooks still to do)
-9. MCP client: Tool node, stdio bridge, starter pack (built: MCP tool node, runner bridge, starter pack files/memory/thinking)
-10. MCP server: flows as tools, Jarvis integration (built: /mcp on the runner with inbox_add, list_flows, run_flow, get_today, list_approvals, answer_approval)
-11. Polish: templates, debugger, versions (built: templates gallery, dark mode, status panel, panic button, approval rules, setup guide; step debugger, run history and version history built)
+## Status (checked 18 Dec 2026)
+
+### Done and tested
+- **Editor**: canvas with drag and drop (touch too), grouped and searchable node list, File/Edit/History menus,
+  dark mode, phone layout, installable app shell, lazy-loaded screens (main bundle about 440 KB).
+- **Running flows**: in the browser and on the background runner (127.0.0.1:8800, pairing, approval queue,
+  run history). Nodes: Manual, Schedule, Webhook, Error handler and Telegram triggers; Chat, AI Agent (tools:
+  calculator, time, weather, web GET, variables, knowledge search, recall_person), Describe image;
+  HTTP, MCP tool, Code (JS sandbox), Python (runner), Run another flow; Parse JSON, Today overview, Weather,
+  Last Drive backup; Loop, Merge, Wait, If/else, Set; Notify; Google Tasks/Calendar/Gmail; Telegram send;
+  knowledge base add/ask.
+- **Debugging**: step mode, node inputs and outputs, rerun from a node, run history, version history.
+- **Safety**: encrypted vault (PBKDF2 + AES-GCM), approval dialog, approval rules (protected actions always
+  ask), panic button, secret redaction, runner limited to this computer and GP Flow's own sites.
+- **Assistant**: Inbox with local AI sorting and daily review; Ideas, People, Habits, Reminders (time, place,
+  laptop), Study (flashcards, quizzes), Weekly review, search everything; Telegram commands and voice notes
+  (Whisper on the runner).
+- **Knowledge**: text, PDF (text layer) and image (offline OCR) documents; local embeddings.
+- **MCP**: server at /mcp (inbox_add, list_flows, run_flow, get_today, approvals); client with built-in
+  servers and a small catalog (Time installed; Fetch, Git, Everything on request).
+- **Elsewhere**: Export to Apps Script, 13 templates, variable sets, weather (Open-Meteo), setup guide.
+
+### Built but not yet tried with real accounts
+- Everything that needs Google sign-in: Drive save/load and sync, Tasks/Calendar/Gmail nodes, Inbox filing,
+  Docs/Sheets filing, Load today. Needs the owner's sign-in (and the Tasks, Calendar, Gmail, Sheets and Docs
+  APIs turned on in Google Cloud).
+- Telegram (bot, commands, voice notes): needs a BotFather token in the vault and the owner's chat ID.
+- Apps Script exports: tested against stand-ins only; the owner deploys them.
+- The offline app shell (service worker): the built-in test browser blocks service workers; check in Chrome.
+- Describe image: no vision model installed yet (the drive session handles moondream).
+
+### Known limits
+- Everything AI runs on CPU on this laptop: about 30-90 s per AI step, and minutes to load a model the first time.
+- The runner can't use vault secrets or Google (both live in the browser), so flows that need them run in the app
+  or as Apps Script.
+- Schedules run only while the runner is on; missed runs are skipped. Reminders pop up only while the app is open.
+- Code and Python nodes are guarded (time limit, no network by default) but are not security sandboxes.
+- Knowledge bases, people, habits, history and versions live in this browser (only the Inbox, versions and
+  vault sync to Drive). Clearing the browser's site data removes them.
+- English only for OCR; PDFs without a text layer need to be added as images.
+- The dev server is slow on this drive (minutes for the first page); test with `vite build` + `vite preview`.
+
+### Next (suggested, not started)
+1. Owner setup: Google sign-in and APIs, Telegram bot, then try every "not yet tried" item above.
+2. Sync the browser-only data (knowledge bases, people, habits, reminders) to Drive, encrypted where personal.
+3. Let the runner hold a copy of chosen secrets, unlocked with the master password, so scheduled flows can use them.
+4. A small automated test script for the engine (the checks used in this pass), run before each release.
 
 ## What the owner does
 Create the GitHub repo, create the Google Cloud project (OAuth Client ID) in the project account,

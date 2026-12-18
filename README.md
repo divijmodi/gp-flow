@@ -20,7 +20,7 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
 - Drag a node from the left palette onto the canvas (click adds it too). Works with touch.
 - Drag nodes to move them. Drag from a node's right dot to another node's left dot to connect;
   self-links, duplicates and loops are refused.
-- Shift+drag (or turn on **Box select**) to select several nodes; drag one to move them all;
+- Shift+drag (or **Edit → Box select**) to select several nodes; drag one to move them all;
   Delete key or **Delete selected** removes them.
 - Drop a workflow `.json` file anywhere on the page to import it.
 
@@ -46,10 +46,10 @@ look like passwords or tokens are refused, because those belong in the Vault.
   *Continue to the end* or *Stop*.
 - Click a node after a run to see its **input and output**. **↻ Run from here** reruns the flow from that
   node with the input it got last time (handy after fixing a prompt). Variables from earlier nodes are not replayed.
-- **🗂 Versions**: the last 20 versions of each flow, saved when you save to Drive, send it to the runner
+- **History → Versions of this flow**: the last 20 versions of each flow, saved when you save to Drive, send it to the runner
   or press *Save version* (kept in this browser and, when signed in, in Drive as `versions-<id>.json`).
   *Compare with now* lists added, removed and changed nodes; *Restore* saves the current flow first.
-- **🕘 History**: the last 30 runs in this browser with every step's input and output (vault secrets are
+- **History → Run history**: the last 30 runs in this browser with every step's input and output (vault secrets are
   shown as `[secret:name]`). Click one to show it on the canvas.
 
 ### More building blocks
