@@ -50,7 +50,7 @@ export function RagFilePicker({ onPick }: { onPick: (patch: Record<string, strin
   const [err, setErr] = useState('');
   return (
     <div>
-      <input ref={ref} type="file" accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.log,text/*" hidden
+      <input ref={ref} type="file" accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.log,text/*,.pdf,application/pdf,image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden
         onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
           try { setErr(''); onPick({ name: f.name, text: await rag.readFileText(f) }); } catch (x: any) { setErr(x?.message || String(x)); }

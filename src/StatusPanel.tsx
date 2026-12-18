@@ -29,6 +29,8 @@ export function StatusPanel({ signedIn, onPanic, onClose, onGuide }: Props) {
       else { const s = await rn.status(); c.push({ name: 'Background runner', ok: !s.paused, text: `${s.paused ? 'PAUSED · ' : ''}${s.flows} flows, ${s.running.length} running, ${s.approvals} waiting for approval · v${h.version}` }); }
     } catch { c.push({ name: 'Background runner', ok: null, text: 'Not running (start Start-GPFlow-Runner.bat)' }); }
     c.push({ name: 'Google', ok: g.hasClientId() ? signedIn : null, text: !g.hasClientId() ? 'No Client ID set' : signedIn ? 'Signed in' : 'Not signed in' });
+    const last = g.lastDriveSaveLocal(); const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
+    c.push({ name: 'Drive backup', ok: days === null ? null : days <= 7, text: days === null ? 'No save to Drive from this browser yet' : `Last save ${days === 0 ? 'today' : days + ' day(s) ago'} (${new Date(last!).toLocaleString()})` });
     c.push({ name: 'Vault', ok: vault.hasVault() ? vault.isUnlocked() : null, text: !vault.hasVault() ? 'Not created yet' : vault.isUnlocked() ? `Unlocked · ${vault.secretNames().length} secrets` : 'Locked' });
     const items = inbox.all();
     c.push({ name: 'Inbox', ok: true, text: `${items.filter((i) => i.status !== 'done' && i.status !== 'archived').length} open · ${items.filter((i) => i.status === 'sorted' && !i.reviewed).length} to check` });

@@ -2,7 +2,7 @@
 export type Chunk = { text: string; index: number; heading?: string };
 export type ChunkOpts = { size?: number; overlap?: number };
 
-/** Which splitter fits a file name or MIME type. PDF is not supported yet (pdf.js is not a dependency). */
+/** Which splitter fits a file name or MIME type. PDFs and images are turned into text first (see extract.ts). */
 export function docKind(name: string, mime = ''): 'markdown' | 'text' | 'pdf' | 'unsupported' {
   const n = name.toLowerCase();
   if (n.endsWith('.pdf') || mime === 'application/pdf') return 'pdf';

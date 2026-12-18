@@ -17,6 +17,7 @@ const BASE_KINDS = {
   httpRequest: { title: 'HTTP request', group: 'Tool', color: '#1565c0', inputs: true, defaults: { method: 'GET', url: '', headers: '', body: '' } },
   mcpTool: { title: 'MCP tool', group: 'Tool', color: '#5e35b1', inputs: true, defaults: { server: 'runner:files', tool: '', args: '{}' } },
   jsonParse: { title: 'Parse JSON', group: 'Data', color: '#00897b', inputs: true, defaults: { prefix: '' } },
+  backupAge: { title: 'Last Drive backup', group: 'Data', color: '#00897b', inputs: true, defaults: {} as Record<string, string> },
   today: { title: 'Today overview', group: 'Data', color: '#00897b', inputs: true, defaults: { google: 'no' } },
   loop: { title: 'Loop (for each)', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { items: '{{input}}', max: '100', onError: 'stop' } },
   merge: { title: 'Merge', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { mode: 'text' } },

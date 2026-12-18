@@ -4,7 +4,7 @@
 import runtime from './appsScriptRuntime.gs.txt?raw';
 import { toCron } from './schedule';
 
-const SUPPORTED = new Set(['manualTrigger', 'schedule', 'set', 'ifElse', 'jsonParse', 'notify', 'httpRequest',
+const SUPPORTED = new Set(['manualTrigger', 'schedule', 'set', 'ifElse', 'jsonParse', 'notify', 'httpRequest', 'backupAge',
   'gTaskList', 'gTaskCreate', 'gEventList', 'gEventCreate', 'gMailSearch', 'gMailRead', 'gDraftCreate']);
 const WHY: Record<string, string> = {
   chat: 'uses the local AI (Ollama), which Google cannot reach', agent: 'uses the local AI', ragAdd: 'uses your local knowledge base',

@@ -23,3 +23,4 @@ token*.json
 *.tsbuildinfo
 runner/data/
 runner/dist/
+public/ocr/

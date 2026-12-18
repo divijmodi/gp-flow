@@ -332,6 +332,18 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       for (const [k, v] of Object.entries(obj)) if (/^[\w-]{1,40}$/.test(k)) vars[prefix + k] = typeof v === 'string' ? v : JSON.stringify(v);
       return { output: JSON.stringify(obj, null, 2) };
     }
+    case 'backupAge': {
+      // Days since anything in the GP Flow Drive folder last changed (Drive when signed in, else this browser's record).
+      const g = await import('./google');
+      let at: string | null = null, where = 'Drive';
+      if (typeof document !== 'undefined' && g.isSignedIn()) at = await g.lastDriveSave();
+      else { at = g.lastDriveSaveLocal(); where = 'this browser\'s record of Drive saves'; }
+      if (!at) { vars.backup_days = '9999'; return { output: '9999' }; }
+      const days = Math.floor((Date.now() - new Date(at).getTime()) / 86400000);
+      vars.backup_days = String(days); vars.backup_at = at;
+      ctx.notify(`Last backup ${days} day(s) ago (${new Date(at).toLocaleString()}, from ${where}).`);
+      return { output: String(days) };
+    }
     case 'today': {
       // Local Inbox always; Google Tasks and Calendar only when asked (google: yes) and signed in in the browser.
       const t = summarize(inboxStore.all());

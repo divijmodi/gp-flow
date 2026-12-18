@@ -49,7 +49,7 @@ export function KnowledgeView({ models, signedIn }: Props) {
   return (
     <div style={{ padding: 16, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 900 }}>
       <h2 style={{ margin: 0 }}>Knowledge</h2>
-      <div className="af-hint">Documents are split, embedded by nomic-embed-text on your local AI and kept on this device. Text and Markdown files only for now (PDF later).</div>
+      <div className="af-hint">Documents are split, embedded by nomic-embed-text on your local AI and kept on this device. Text, Markdown, PDF (its text layer) and images (read with offline OCR, English).</div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <select value={sel} onChange={(e) => refresh(e.target.value)} disabled={!kbs.length}>
@@ -64,7 +64,7 @@ export function KnowledgeView({ models, signedIn }: Props) {
       {kb && (
         <>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <input ref={fileRef} type="file" multiple hidden accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.log,text/*" onChange={(e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={fileRef} type="file" multiple hidden accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.log,text/*,.pdf,application/pdf,image/png,image/jpeg,image/webp,image/bmp,image/gif" onChange={(e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ''; }} />
             <button className="af-primary" disabled={!!busy} onClick={() => fileRef.current?.click()}>Add files…</button>
             {signedIn && <button disabled={!!busy} onClick={() => job('Exporting', async () => { await rag.exportKbToDrive(kb.name); setMsg(`Saved "${kb.name}" to Drive`); })}>Export to Drive</button>}
             {busy && <><span className="af-status">{busy}…</span><button onClick={() => abort.current?.abort()}>Stop</button></>}

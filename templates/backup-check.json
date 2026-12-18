@@ -1,0 +1,26 @@
+{
+  "format": "gpflow-template/v1",
+  "id": "backup-check",
+  "name": "Backup check",
+  "icon": "💾",
+  "category": "Daily",
+  "description": "Every evening, checks when anything in your GP Flow Drive folder was last saved, and warns you if it is more than 7 days ago.",
+  "setup": [
+    "Google sign-in (it reads only the GP Flow folder in Drive)",
+    "Best: Export to Apps Script so it runs on Google even when the laptop is off (it emails only you)",
+    "Or keep GP Flow open: the app also reminds you when it starts"
+  ],
+  "flow": {
+    "nodes": [
+      { "id": "when", "type": "schedule", "position": { "x": 0, "y": 80 }, "data": { "label": "Every day 20:00", "config": { "when": "every day at 20:00", "input": "", "enabled": "yes" } } },
+      { "id": "age", "type": "backupAge", "position": { "x": 240, "y": 80 }, "data": { "label": "Last Drive backup", "config": {} } },
+      { "id": "old", "type": "ifElse", "position": { "x": 480, "y": 80 }, "data": { "label": "Older than 7 days?", "config": { "condition": "> 7" } } },
+      { "id": "warn", "type": "notify", "position": { "x": 720, "y": 20 }, "data": { "label": "Warn me", "config": { "message": "Your GP Flow backup in Drive is {{vars.backup_days}} days old. Open GP Flow and press Save to Drive (and Sync with Drive in the Inbox)." } } }
+    ],
+    "edges": [
+      { "id": "e1", "source": "when", "target": "age" },
+      { "id": "e2", "source": "age", "target": "old" },
+      { "id": "e3", "source": "old", "target": "warn", "sourceHandle": "true" }
+    ]
+  }
+}

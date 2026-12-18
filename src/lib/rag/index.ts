@@ -22,11 +22,12 @@ export async function addDocument(kbName: string, name: string, text: string, op
   return { kb, doc };
 }
 
-/** Read a File picked by the owner as text. PDF is refused with a clear message (no pdf.js yet). */
+/** Read a File picked by the owner as text: text files directly, PDFs via pdf.js, images via offline OCR. */
 export async function readFileText(file: File): Promise<string> {
   const k = docKind(file.name, file.type);
-  if (k === 'pdf') throw new Error(`${file.name}: PDF is not supported yet. Save it as .txt or .md first.`);
-  if (k === 'unsupported') throw new Error(`${file.name}: only text files (.txt, .md, .csv, .json, .html…) can be added`);
+  if (k === 'pdf') return (await import('./extract')).pdfText(file);
+  if (/^image\/(png|jpe?g|webp|bmp|gif)$/i.test(file.type) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name)) return (await import('./extract')).imageText(file);
+  if (k === 'unsupported') throw new Error(`${file.name}: only text, PDF and image files (.txt, .md, .csv, .json, .html, .pdf, .png, .jpg…) can be added`);
   const t = await file.text();
   return /\.html?$/i.test(file.name) ? t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ') : t;
 }

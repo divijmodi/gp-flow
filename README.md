@@ -110,7 +110,16 @@ runner are on your laptop, so AI features work only on the laptop (or over your 
   canvas; each lists the setup it needs.
 - **Knowledge**: add text or Markdown documents to a knowledge base. They are split and embedded by
   `nomic-embed-text` on your local AI and kept in this browser (IndexedDB). The **Ask knowledge base**
-  node and the agent's `search_knowledge` tool answer from them. PDF isn't supported yet.
+  node and the agent's `search_knowledge` tool answer from them. **PDFs** are read from their text layer
+  (pdf.js); for a scanned PDF, add the pages as images. **Images** (PNG, JPG, WebP…) are read with offline OCR
+  (Tesseract, English). The OCR engine and language data (~15 MB) come from `node_modules` into `public/ocr/`
+  at build time and are served by GP Flow itself, so no CDN or internet is needed.
+
+### Backup check
+GP Flow notes each save to Drive. 🩺 Status shows the last one, and the app reminds you once a day if
+nothing has been saved for 7 days. The **Backup check** template (Templates → Daily) runs the same check
+every evening with the **Last Drive backup** node. Export it to Apps Script to run it on Google even with
+the laptop off; there it reads the GP Flow Drive folder directly and emails only you.
 
 ### Filing, templates, Telegram commands and the activity log
 - **Filing to Google** (after you sign in): each sorted Inbox item gets a button. Tasks go to Google

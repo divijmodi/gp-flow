@@ -130,6 +130,7 @@ export async function saveWorkflow(name: string, data: unknown, fileId?: string)
       body,
     })
   ).json();
+  noteDriveSave();
   return r.id as string;
 }
 
@@ -172,4 +173,15 @@ export async function loadVersionsFromDrive(flowId: string): Promise<any[] | nul
 export async function saveVersionsToDrive(flowId: string, versions: unknown[]): Promise<void> {
   const name = `versions-${flowId}.json`;
   await saveWorkflow(name, { format: 'gpflow-versions/v1', flowId, versions }, (await findFile(name)) ?? undefined);
+}
+
+// ---- Backup check ----
+const LAST_SAVE = 'gpflow.lastDriveSave';
+export const noteDriveSave = () => localStorage.setItem(LAST_SAVE, new Date().toISOString());
+export const lastDriveSaveLocal = () => localStorage.getItem(LAST_SAVE);
+/** Newest change to anything in the GP Flow Drive folder(s), or null if nothing is there. */
+export async function lastDriveSave(): Promise<string | null> {
+  const query = `${await inAppFolders()} and trashed=false`;
+  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q(query)}&orderBy=modifiedTime desc&pageSize=1&fields=files(modifiedTime)`)).json();
+  return r.files?.[0]?.modifiedTime ?? null;
 }

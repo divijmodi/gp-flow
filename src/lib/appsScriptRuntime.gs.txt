@@ -131,6 +131,15 @@ function gpRunNode_(node, cfg, input, vars) {
       else d = GmailApp.createDraft(to, T(cfg.subject), T(cfg.body), T(cfg.cc).trim() ? { cc: T(cfg.cc) } : {});
       return { output: d.getId() };   // A draft only: nothing is sent.
     }
+    case 'backupAge': {
+      var newest = null, names = ['GP Flow', 'Rio Flow'];
+      names.forEach(function (n) { var fs = DriveApp.getFoldersByName(n); while (fs.hasNext()) { var files = fs.next().getFiles();
+        while (files.hasNext()) { var d = files.next().getLastUpdated(); if (!newest || d > newest) newest = d; } } });
+      if (!newest) { vars.backup_days = '9999'; return { output: '9999' }; }
+      var days = Math.floor((Date.now() - newest.getTime()) / 86400000);
+      vars.backup_days = String(days); vars.backup_at = newest.toISOString();
+      return { output: String(days) };
+    }
     default:
       throw new Error('"' + node.type + '" nodes cannot run in Apps Script');
   }

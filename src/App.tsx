@@ -93,6 +93,18 @@ function Editor() {
     } catch { /* runner off: no badge */ setRunnerApprovals([]); }
   }, []);
   useEffect(() => { pollApprovals(); const t = setInterval(pollApprovals, 5000); return () => clearInterval(t); }, [pollApprovals]);
+  // Backup reminder: if Drive is set up and nothing has been saved there for 7 days, say so once per day.
+  useEffect(() => {
+    if (!g.hasClientId()) return;
+    const last = g.lastDriveSaveLocal(); const today = new Date().toLocaleDateString('en-CA');
+    if (localStorage.getItem('gpflow.backupNag') === today) return;
+    const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
+    if (days === null || days > 7) {
+      localStorage.setItem('gpflow.backupNag', today);
+      setTimeout(() => toast(days === null ? 'Nothing from this browser has been saved to Drive yet. Sign in and use Save to Drive (and Sync with Drive in the Inbox) to keep a backup.'
+        : `Your last save to Drive from this browser was ${days} days ago. Consider saving now.`), 1500);
+    }
+  }, []);
   const [vaultOpen, setVaultOpen] = useState(vault.isUnlocked());
   useEffect(() => vault.onVaultChange(() => setVaultOpen(vault.isUnlocked())), []);
   const { approve, dialog } = useApproval();
