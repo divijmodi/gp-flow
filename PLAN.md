@@ -6,7 +6,11 @@ A free, n8n-style visual builder for AI agents and automations. It is a helper p
 to the portable offline assistant in `E:\AI-Companion` (a separate build).
 
 ## Hard rules (from the owner)
-1. **Free only.** No paid AI APIs (no OpenAI, Gemini or Claude API keys or credits). The AI is local Ollama.
+1. **Free only.** No paid AI APIs (no OpenAI, Gemini or Claude API keys or credits). The AI is local Ollama by
+   default. *Changed 18 Dec 2026 by the owner:* an optional **Smart hybrid** mode may send general prompts to
+   NVIDIA's free API tier (build.nvidia.com) for speed. Personal data never goes there (email, calendar, tasks,
+   Inbox, people, knowledge base, images, vault values, nodes marked private), 🔒 Private mode and the Local
+   setting keep everything on the computer, and `npm run test:privacy` checks this.
 2. **Secrets belong to the owner alone.** Never commit, log, print, upload or send credentials, tokens,
    passwords, OAuth secrets or API keys anywhere: not to GitHub, not in chat, not to any third-party
    service. Secrets live only (a) encrypted on E:, or (b) encrypted (AES-GCM, key from the
@@ -85,6 +89,7 @@ or Claude APIs; the AI is local Ollama.
 - **MCP**: server at /mcp (inbox_add, list_flows, run_flow, get_today, approvals); client with built-in
   servers and a small catalog (Time installed; Fetch, Git, Everything on request).
 - **Elsewhere**: Export to Apps Script, 13 templates, variable sets, weather (Open-Meteo), setup guide.
+- **AI brain**: Local / Smart hybrid / Cloud with NVIDIA's API, personal-data routing, Private mode, local fallback (routing tested with mocks).
 
 ### Built but not yet tried with real accounts
 - Everything that needs Google sign-in: Drive save/load and sync, Tasks/Calendar/Gmail nodes, Inbox filing,
@@ -94,6 +99,7 @@ or Claude APIs; the AI is local Ollama.
 - Apps Script exports: tested against stand-ins only; the owner deploys them.
 - The offline app shell (service worker): the built-in test browser blocks service workers; check in Chrome.
 - Describe image: no vision model installed yet (the drive session handles moondream).
+- The NVIDIA cloud with a real key (owner adds `nvidia_api_key` to the vault); the default model choice and speed.
 
 ### Known limits
 - Everything AI runs on CPU on this laptop: about 30-90 s per AI step, and minutes to load a model the first time.

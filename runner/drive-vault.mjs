@@ -24,6 +24,7 @@ export function install(h) {
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(URL_ + '/')) { status = 'refused (not a local address)'; h.log('GP drive vault: refused, the address is not on this computer.'); return; }
   const wanted = () => {
     const names = new Set(['telegram_bot_token']);
+    if ((localStorage.getItem('gpflow.aiBrain') || 'hybrid') !== 'local') names.add('nvidia_api_key');
     for (const f of h.listFlows()) {
       const flow = h.findFlow(f.id); if (!flow) continue;
       const text = JSON.stringify(flow.nodes);

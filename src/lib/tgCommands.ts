@@ -6,7 +6,7 @@
 //   /help           this list
 import * as inbox from './inbox';
 import { summarize, toText } from './today';
-import { chat } from './ollama';
+import { routedChat, badge } from './brain';
 import * as habits from './habits';
 
 export const HELP = 'GP Flow commands:\n/today: what is on today\n/add <text>: save to Inbox\n/idea <text>: save an idea\n/habit <name>: check in a habit for today\n/habits: your habits and streaks\n/ask <question>: ask the local AI\nOr just send any text to save it.';
@@ -39,7 +39,9 @@ export async function handle(text: string, model: string | null): Promise<string
     case 'ask': {
       if (!arg) return 'Send it like: /ask how many days until 1 March?';
       if (!model) return 'The local AI is not reachable right now.';
-      try { return (await chat(model, [{ role: 'system', content: 'You are GP, a brief, helpful personal assistant. Answer in a few lines.' }, { role: 'user', content: arg }])).slice(0, 3500) || '(no answer)'; }
+      // The question you typed is a general prompt: Smart hybrid may send it to the cloud (never in Private mode).
+      try { const a = await routedChat(model, [{ role: 'system', content: 'You are GP, a brief, helpful personal assistant. Answer in a few lines.' }, { role: 'user', content: arg }], false);
+        return `${(a.value || '(no answer)').slice(0, 3500)}\n\n${badge(a.via)}${a.note ? ' · ' + a.note : ''}`; }
       catch (e: any) { return `The local AI could not answer: ${(e?.message || e).toString().split('\n')[0]}`; }
     }
     case 'add': {

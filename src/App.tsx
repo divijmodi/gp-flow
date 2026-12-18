@@ -19,6 +19,7 @@ import * as history from './lib/history';
 import * as versions from './lib/versions';
 import * as envs from './lib/envs';
 import * as reminders from './lib/reminders';
+import * as brain from './lib/brain';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
@@ -83,6 +84,7 @@ function Editor() {
   const [ollamaMsg, setOllamaMsg] = useState('');
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [showSettings, setShowSettings] = useState(false);
+  const [, bumpBrain] = useState(0);
   const [showVault, setShowVault] = useState(false);
   const [showRunner, setShowRunner] = useState(false);
   const [theme, setThemeState] = useState<Theme>(getTheme());
@@ -373,7 +375,7 @@ function Editor() {
         </Menu>
         </>}
         <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}
-          title="Local AI settings" onClickCapture={() => setShowVault(false)}>🧠<span className="af-lbl"> AI: {ollamaMsg ? '⚠' : `${models.length} models`}</span>{ollamaMsg && <span className="af-mob">⚠</span>}</button>
+          title="Local AI settings" onClickCapture={() => setShowVault(false)}>{brain.isPrivateMode() ? '🔒' : brain.getBrain() === 'local' ? '🧠' : '⚡'}<span className="af-lbl"> AI: {ollamaMsg ? '⚠' : brain.isPrivateMode() ? 'private' : brain.getBrain() === 'local' ? `${models.length} models` : 'hybrid'}</span>{ollamaMsg && <span className="af-mob">⚠</span>}</button>
         <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}
           title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'}<span className="af-lbl"> Vault</span></button>
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
@@ -493,6 +495,8 @@ function Editor() {
             <VaultPanel signedIn={signedIn} approve={approve} onClose={() => setShowVault(false)} />
           ) : showSettings ? (
             <>
+              <h3>AI brain</h3>
+              <BrainSettings onChange={() => bumpBrain((n) => n + 1)} />
               <h3>Local AI (Ollama)</h3>
               <label>Ollama URL<input value={ollamaUrl} onChange={(e) => setOllamaUrlState(e.target.value)}
                 onBlur={() => { ol.setOllamaUrl(ollamaUrl); refreshModels(); }} /></label>
@@ -523,7 +527,7 @@ function Editor() {
             <>
               <h3>{NODE_KINDS[selected.type as NodeKind]?.title}</h3>
               <label>Label<input value={selected.data.label} onChange={(e) => updateSelected({ label: e.target.value })} /></label>
-              {Object.entries({ ...(NODE_KINDS[selected.type as NodeKind]?.defaults || {}), ...(selected.data.config || {}) }).map(([k, v]) => {
+              {Object.entries({ ...(NODE_KINDS[selected.type as NodeKind]?.defaults || {}), ...(selected.data.config || {}) }).filter(([k]) => k !== 'private').map(([k, v]) => {
                 const set = (val: string) => updateSelected({ config: { ...selected.data.config, [k]: val } });
                 return (
                   <label key={k}>{FIELD_LABELS[k] || k}
@@ -547,6 +551,10 @@ function Editor() {
                   </label>
                 );
               })}
+              <label className="af-check" title="Its data never goes to the cloud AI, nor does anything after it that uses its output">
+                <input type="checkbox" checked={selected.data.config?.private === 'yes'}
+                  onChange={(e) => updateSelected({ config: { ...selected.data.config, private: e.target.checked ? 'yes' : '' } })} />
+                🔒 Private: keep this node's data on this computer</label>
               <p className="af-hint">Use {'{{input}}'} for the previous node's output and {'{{vars.name}}'} for values from Set nodes.
                 {selected.type === 'ifElse' && ' Conditions: contains: x, equals: x, starts with: x, matches: regex, not empty, > 5.'}
                 {selected.type === 'schedule' && <SchedulePreview when={selected.data.config?.when || ''} enabled={selected.data.config?.enabled !== 'no'} />}
@@ -566,7 +574,9 @@ function Editor() {
               {results[selected.id] && (
                 <div className={'af-output ' + results[selected.id].status}>
                   <h3>Output · {results[selected.id].status}{results[selected.id].ms != null && ` · ${results[selected.id].ms} ms`}
-                    {results[selected.id].branch && ` · branch: ${results[selected.id].branch}`}</h3>
+                    {results[selected.id].branch && ` · branch: ${results[selected.id].branch}`}
+                    {results[selected.id].via && ` · ${brain.badge(results[selected.id].via)}`}{results[selected.id].private && ' · 🔒 personal'}</h3>
+                  {results[selected.id].aiNote && <p className="af-hint">{results[selected.id].aiNote}</p>}
                   <pre>{results[selected.id].error || results[selected.id].output || '(empty)'}</pre>
                   {!!results[selected.id].trace?.length && (
                     <details open><summary>Tool calls ({results[selected.id].trace!.filter((t) => t.kind === 'call').length})</summary>
@@ -631,6 +641,31 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
     <span className="af-sched"> {body}. {enabled ? '' : 'Turned off (enabled: no). '}
       Schedules run only on the background runner: send this flow there with ⚙ Runner, and keep the runner on.
       Examples: "every day at 08:00", "weekdays at 7:30", "mon, wed at 6pm", "every 15 minutes", or cron "0 8 * * 1-5".</span>
+  );
+}
+
+/** AI brain: Local / Smart hybrid / Cloud, the cloud model, and Private mode. */
+function BrainSettings({ onChange }: { onChange: () => void }) {
+  const [b, setB] = useState(brain.getBrain()); const [m, setM] = useState(brain.getCloudModel()); const [p, setP] = useState(brain.isPrivateMode());
+  const sync = (s: Partial<{ aiBrain: string; cloudModel: string; privateMode: boolean }>) => { if (rn.isPaired()) rn.saveSettings(s).catch(() => {}); onChange(); };
+  const key = brain.hasKey();
+  return (
+    <>
+      <label>Where AI answers come from
+        <select value={b} onChange={(e) => { const v = e.target.value as brain.Brain; brain.setBrain(v); setB(v); sync({ aiBrain: v }); }}>
+          <option value="local">💻 Local only (private, slower)</option>
+          <option value="hybrid">⚡ Smart hybrid (general questions to the cloud, personal data stays local)</option>
+          <option value="cloud">☁️ Cloud first (still never personal data)</option>
+        </select></label>
+      {b !== 'local' && <>
+        <label>Cloud model (NVIDIA)<input value={m} onChange={(e) => setM(e.target.value)} onBlur={() => { brain.setCloudModel(m); sync({ cloudModel: m }); }} placeholder={brain.DEFAULT_CLOUD_MODEL} /></label>
+        <p className={key ? 'af-hint' : 'af-status'}>{key ? `Uses the "${brain.KEY_NAME}" key from the vault, only with ${brain.CLOUD_HOST}.`
+          : `No "${brain.KEY_NAME}" available: unlock the vault (or GP) and add it there. Until then everything runs locally.`}</p>
+        <p className="af-hint">Never sent to the cloud: email, calendar and task details, Inbox items, people notes, knowledge-base text, images, vault values, and anything from a node marked 🔒 Private. If the cloud is slow (over 15 s) or fails, GP Flow answers locally and says so.</p>
+      </>}
+      <label className="af-check"><input type="checkbox" checked={p} onChange={(e) => { brain.setPrivateMode(e.target.checked); setP(e.target.checked); sync({ privateMode: e.target.checked }); }} />
+        🔒 Private mode: everything stays on this computer</label>
+    </>
   );
 }
 

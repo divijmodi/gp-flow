@@ -285,6 +285,9 @@ const server = http.createServer(async (req, res) => {
       if (typeof b.ollamaUrl === 'string' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(b.ollamaUrl)) localStorage.setItem('rioflow.ollamaUrl', b.ollamaUrl);
       if (typeof b.forceCpu === 'boolean') localStorage.setItem('rioflow.forceCpu', b.forceCpu ? '1' : '0');
       if (b.envVars && typeof b.envVars === 'object') localStorage.setItem('gpflow.envVars', JSON.stringify(Object.fromEntries(Object.entries(b.envVars).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && typeof v === 'string').slice(0, 100))));
+      if (['local', 'hybrid', 'cloud'].includes(b.aiBrain)) localStorage.setItem('gpflow.aiBrain', b.aiBrain);
+      if (typeof b.cloudModel === 'string' && /^[\w.\/:-]{0,100}$/.test(b.cloudModel)) b.cloudModel ? localStorage.setItem('gpflow.cloudModel', b.cloudModel) : localStorage.removeItem('gpflow.cloudModel');
+      if (typeof b.privateMode === 'boolean') localStorage.setItem('gpflow.privateMode', b.privateMode ? '1' : '0');
       if (typeof b.tgOwnerChat === 'string' && /^[\d\s,;-]{0,80}$/.test(b.tgOwnerChat)) localStorage.setItem('rioflow.tgOwnerChat', b.tgOwnerChat);
       if (typeof b.tgOnRunner === 'boolean') localStorage.setItem('gpflow.tgOnRunner', b.tgOnRunner ? '1' : '0');
       if ('tgOnRunner' in b || 'tgOwnerChat' in b) helpers.telegram?.check?.();

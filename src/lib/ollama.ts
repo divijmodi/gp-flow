@@ -72,7 +72,7 @@ export async function chat(model: string, messages: ChatMsg[], signal?: AbortSig
 
 export type ToolCall = { function: { name: string; arguments: Record<string, any> | string } };
 export type ToolSpec = { type: 'function'; function: { name: string; description: string; parameters: any } };
-export type AgentMsg = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; tool_calls?: ToolCall[]; tool_name?: string };
+export type AgentMsg = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; tool_calls?: ToolCall[]; tool_name?: string; tool_call_id?: string };
 
 /** One chat turn with tools offered. Returns the assistant message (may contain tool_calls). */
 export async function chatTurn(model: string, messages: AgentMsg[], tools: ToolSpec[], signal?: AbortSignal): Promise<AgentMsg> {

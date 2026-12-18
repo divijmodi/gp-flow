@@ -24,6 +24,21 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
   Delete key or **Delete selected** removes them.
 - Drop a workflow `.json` file anywhere on the page to import it.
 
+### AI brain: Local, Smart hybrid or Cloud
+Click **🧠 AI** in the toolbar. **Local** runs everything on this computer. **Smart hybrid** (the default
+once `nvidia_api_key` is in the vault) sends *general* prompts to NVIDIA's free API (`integrate.api.nvidia.com`,
+model `meta/llama-3.1-8b-instruct` unless you change it) for speed. **Cloud** does that for every prompt that
+isn't personal. In every mode, personal data stays local:
+- email, calendar and task details, Inbox items, people notes, knowledge-base text and images;
+- vault values;
+- anything from a node marked **🔒 Private** (a checkbox on every node), and everything that uses its output later.
+
+If an AI Agent's tool returns personal data (people notes, knowledge search), the rest of that answer stays
+local. **🔒 Private mode** keeps everything local. If the cloud takes over 15 s, fails or hits the free
+quota, GP Flow answers locally and says so. Each answer shows ☁️ cloud or 💻 local in the node output, run
+history and agent trace. The key is read from the vault (or the GP drive vault on the runner) and is only ever
+sent to NVIDIA. `npm run test:privacy` checks that personal data never reaches the cloud call.
+
 ### Weather
 The AI Agent's `get_weather` tool (on by default for new Agent nodes) and the **Weather** node use
 Open-Meteo: free, no key, no account. Only the city name and its coordinates are sent. Put `city = …` in a

@@ -3,7 +3,7 @@
 // /help; plain text goes to the Inbox; voice notes are transcribed with Whisper. Replies go only to the owner's
 // chat (the allow-list). The app hands over to the runner when this is on (both can't poll the same bot).
 import { randomUUID } from 'node:crypto';
-import { tgPoll, tgSend, tgDownload, parseAllowList, tgCheckToken, summarize, toText, chat, classifyAI, classifyRules, redact } from './dist/engine.mjs';
+import { tgPoll, tgSend, tgDownload, parseAllowList, tgCheckToken, summarize, toText, routedChat, classifyAI, classifyRules, redact } from './dist/engine.mjs';
 
 const HELP = 'GP Flow commands:\n/today: what is on today\n/add <text>: save to Inbox\n/idea <text>: save an idea\n/ask <question>: ask the local AI\nOr just send text or a voice note to save it.';
 
@@ -40,7 +40,8 @@ export function install(h) {
       case 'add': if (!arg) return 'Send it like: /add buy milk tomorrow'; addToInbox(arg, 'telegram'); return 'Saved to Inbox ✓';
       case 'ask': {
         if (!arg) return 'Send it like: /ask how many days until 1 March?';
-        try { return (await chat(model(), [{ role: 'system', content: 'You are GP, a brief, helpful personal assistant. Answer in a few lines.' }, { role: 'user', content: arg }])).slice(0, 3500) || '(no answer)'; }
+        try { const a = await routedChat(model(), [{ role: 'system', content: 'You are GP, a brief, helpful personal assistant. Answer in a few lines.' }, { role: 'user', content: arg }], false);
+          return `${(a.value || '(no answer)').slice(0, 3500)}\n\n${a.via === 'cloud' ? '☁️ cloud' : '💻 local'}${a.note ? ' · ' + a.note : ''}`; }
         catch (e) { return `The local AI could not answer: ${String(e.message).split('\n')[0]}`; }
       }
       case 'habit': case 'habits': return 'Habits are kept in the GP Flow app; open it to check in.';

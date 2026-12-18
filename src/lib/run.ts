@@ -1,7 +1,8 @@
 // In-browser flow runner (Phase 2). Runs nodes in dependency order from trigger nodes.
 import type { Edge } from '@xyflow/react';
 import type { AFNode } from '../nodes/types';
-import { chat, chatTurn, describeImages, type AgentMsg } from './ollama';
+import { describeImages, type AgentMsg } from './ollama';
+import { routedChat, routedTurn, badge } from './brain';
 import { TOOLS } from './tools';
 import * as vault from './vault';
 import * as inboxStore from './inbox';
@@ -15,7 +16,17 @@ const isTrigger = (t?: string) => t === 'manualTrigger' || t === 'telegramTrigge
 
 export type Approval = { title: string; detail: string; danger?: boolean };
 export type TraceStep = { kind: 'thought' | 'call' | 'result' | 'error'; text: string };
-export type NodeResult = { status: 'ok' | 'error' | 'skipped'; input?: string; output?: string; error?: string; ms?: number; branch?: string; trace?: TraceStep[] };
+export type NodeResult = { status: 'ok' | 'error' | 'skipped'; input?: string; output?: string; error?: string; ms?: number; branch?: string; trace?: TraceStep[];
+  /** This output holds personal data: anything that uses it stays on this computer. */
+  private?: boolean;
+  /** Where an AI answer came from, and a note if it fell back to the local AI. */
+  via?: 'cloud' | 'local'; aiNote?: string };
+
+/** Nodes whose output is personal data (email, calendar, tasks, Inbox, knowledge base, images, incoming messages…). */
+export const PERSONAL_NODES = new Set(['gMailSearch', 'gMailRead', 'gDraftCreate', 'gTaskList', 'gEventList', 'today', 'ragAsk', 'ragAdd', 'vision',
+  'telegramTrigger', 'webhook', 'catch', 'mcpTool', 'subflow']);
+/** Agent tools whose results are personal. */
+const PERSONAL_TOOLS = new Set(['recall_person', 'search_knowledge', 'get_variable', 'list_variables']);
 export type RunCtx = {
   signal: AbortSignal;
   onNode: (id: string, r: NodeResult | { status: 'running' }) => void;
@@ -65,6 +76,8 @@ export function evalCondition(cond: string, input: string): boolean {
 
 export type RunOpts = {
   vars?: Record<string, string>;
+  /** Treat everything in this run as personal (e.g. a loop body fed private items). */
+  private?: boolean;
   depth?: number;
   /** Called before each node runs (debugger): resolve to continue, reject to stop. */
   beforeNode?: (id: string, input: string) => Promise<void>;
@@ -98,6 +111,7 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
   const results = new Map<string, NodeResult>();
   const vars: Record<string, string> = opts.vars ?? {};
   const handled = new Set<string>(); // nodes already run as a loop body
+  let privateRan = !!opts.private;
   const finish = (id: string, r: NodeResult, t0: number) => {
     // Secret values never appear in outputs, errors or traces.
     if (r.output) r.output = vault.redact(r.output);
@@ -120,19 +134,24 @@ export async function runFlow(nodes: AFNode[], edges: Edge[], ctx: RunCtx, start
     });
     if (!isTrigger(node.type) && !live.length) { const r: NodeResult = { status: 'skipped' }; results.set(id, r); ctx.onNode(id, r); continue; }
     const input = isTrigger(node.type) ? startInput : live.map((e) => results.get(e.source)!.output ?? '').join('\n\n');
+    // Personal-data taint: from the node itself, a node marked private, any input that is private, or
+    // (for {{vars.…}}) any private node that ran earlier in this run.
+    const priv = !!opts.private || cfg.private === 'yes' || PERSONAL_NODES.has(node.type || '') || live.some((e) => results.get(e.source)?.private)
+      || (privateRan && /\{\{\s*vars\./.test(JSON.stringify(cfg)));
     if (opts.beforeNode) await opts.beforeNode(id, input);
     ctx.onNode(id, { status: 'running' });
     const t0 = performance.now();
     let r: NodeResult;
     try {
-      if (node.type === 'loop') r = { status: 'ok', ...(await runLoop(node, cfg, input, vars, ctx, nodes, edges, handled, results, depth, opts)) };
+      if (node.type === 'loop') r = { status: 'ok', ...(await runLoop(node, cfg, input, vars, ctx, nodes, edges, handled, results, depth, opts, priv)) };
       else if (node.type === 'merge') r = { status: 'ok', output: merge(cfg.mode, live.map((e) => results.get(e.source)!.output ?? '')) };
-      else r = { status: 'ok', ...(await runNode(node, cfg, input, vars, ctx, depth)) };
+      else r = { status: 'ok', ...(await runNode(node, cfg, input, vars, ctx, depth, priv)) };
     } catch (e: any) {
       if (e?.name === 'AbortError') throw e;
       r = { status: 'error', error: e?.message || String(e), trace: e?.trace };
     }
     r.input = input.length > 20000 ? input.slice(0, 20000) + '…' : input;
+    if (priv) { r.private = true; privateRan = true; }
     finish(id, r, t0);
   }
 
@@ -157,7 +176,7 @@ function merge(mode: string | undefined, parts: string[]): string {
 
 /** Loop: runs the nodes connected to its "each" handle once per item; "done" gets the list of results. */
 async function runLoop(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx,
-  nodes: AFNode[], edges: Edge[], handled: Set<string>, results: Map<string, NodeResult>, depth: number, opts: RunOpts): Promise<Partial<NodeResult>> {
+  nodes: AFNode[], edges: Edge[], handled: Set<string>, results: Map<string, NodeResult>, depth: number, opts: RunOpts, loopPrivate = false): Promise<Partial<NodeResult>> {
   const src = template(cfg.items || '{{input}}', input, vars);
   let items: unknown[];
   try { const j = JSON.parse(src); items = Array.isArray(j) ? j : [j]; }
@@ -178,7 +197,7 @@ async function runLoop(node: AFNode, cfg: Record<string, string>, input: string,
     if (ctx.signal.aborted) throw new DOMException('Stopped', 'AbortError');
     const it = items[i];
     vars.item = typeof it === 'string' ? it : JSON.stringify(it); vars.index = String(i);
-    last = await runFlow(bodyNodes, bodyEdges, { ...ctx, onNode: () => {} }, vars.item, [START], { ...opts, vars, depth: depth + 1 });
+    last = await runFlow(bodyNodes, bodyEdges, { ...ctx, onNode: () => {} }, vars.item, [START], { ...opts, vars, depth: depth + 1, private: opts.private || loopPrivate });
     const failed = [...last.entries()].find(([, r]) => r.status === 'error');
     if (failed && cfg.onError !== 'continue') throw new Error(`Item ${i + 1}: ${nodes.find((n) => n.id === failed[0])?.data.label}: ${failed[1].error}`);
     const ends = [...body].filter((id) => !outgoing.has(id) && last.get(id)?.status === 'ok').map((id) => last.get(id)!.output ?? '');
@@ -189,7 +208,7 @@ async function runLoop(node: AFNode, cfg: Record<string, string>, input: string,
   return { output: JSON.stringify(out, null, 2), branch: 'done' };
 }
 
-async function runNode(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx, depth = 0): Promise<Partial<NodeResult>> {
+async function runNode(node: AFNode, cfg: Record<string, string>, input: string, vars: Record<string, string>, ctx: RunCtx, depth = 0, priv = false): Promise<Partial<NodeResult>> {
   const T = (s: string) => template(s, input, vars);
   if (isGoogleNode(node.type)) return runGoogleNode(node.type, cfg, T, ctx);
   const tgr = await runTelegramNode(node, cfg, input, vars, ctx);
@@ -210,7 +229,8 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
         ...(cfg.system ? [{ role: 'system' as const, content: T(cfg.system) }] : []),
         { role: 'user' as const, content: prompt },
       ];
-      return { output: await chat(cfg.model, msgs, ctx.signal) };
+      const a = await routedChat(cfg.model, msgs, priv, ctx.signal);
+      return { output: a.value, via: a.via, aiNote: a.note };
     }
     case 'agent': {
       if (!cfg.model) throw new Error('Pick a model');
@@ -224,10 +244,16 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       ];
       const trace: TraceStep[] = [];
       const specs = allowed.map((t) => TOOLS[t].spec);
+      let personal = priv; let usedCloud = false; let note: string | undefined;
       for (let step = 0; step < maxSteps; step++) {
-        const reply = await chatTurn(cfg.model, msgs, specs, ctx.signal);
+        const turn = await routedTurn(cfg.model, msgs, specs, personal, ctx.signal);
+        const reply = turn.value;
+        if (turn.via === 'cloud') usedCloud = true;
+        if (turn.note) { note = turn.note; trace.push({ kind: 'error', text: turn.note }); }
         msgs.push(reply);
-        if (!reply.tool_calls?.length) return { output: reply.content, trace };
+        if (!reply.tool_calls?.length) return { output: reply.content, trace: [...trace, { kind: 'thought', text: `Answer from ${badge(turn.via)} (${turn.model})` }],
+          via: usedCloud && turn.via === 'cloud' ? 'cloud' : 'local', aiNote: note, private: personal || undefined };
+        trace.push({ kind: 'thought', text: `${badge(turn.via)} step ${step + 1}${reply.content ? ': ' + reply.content : ''}` });
         if (reply.content) trace.push({ kind: 'thought', text: reply.content });
         for (const call of reply.tool_calls) {
           const name = call.function.name;
@@ -242,7 +268,9 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
             catch (e: any) { if (e?.name === 'AbortError') throw e; out = `Error: ${e?.message || e}`; }
           }
           trace.push({ kind: out.startsWith('Error:') ? 'error' : 'result', text: out.length > 600 ? out.slice(0, 600) + '…' : out });
-          msgs.push({ role: 'tool', content: out, tool_name: name });
+          msgs.push({ role: 'tool', content: out, tool_name: name, tool_call_id: (call as any).id } as AgentMsg);
+          // A personal tool result must never be sent to the cloud: the rest of this answer stays local.
+          if (PERSONAL_TOOLS.has(name) && !personal) { personal = true; trace.push({ kind: 'thought', text: '🔒 That result is personal: the rest of this answer stays on this computer.' }); }
         }
       }
       throw Object.assign(new Error(`Agent stopped after ${maxSteps} steps without a final answer`), { trace });
