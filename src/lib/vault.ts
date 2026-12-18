@@ -120,9 +120,12 @@ export async function changePassword(current: string, next: string) {
 /** The encrypted file, for Drive or a download. Contains no readable secret. */
 export const exportFile = (): VaultFile | null => storedVault();
 
-/** Used only by the runner when a node needs a secret. */
+/** Secrets lent by the GP drive vault to the background runner (memory only; see docs/vault-format.md). */
+const external = (): Map<string, string> | undefined => (globalThis as any).__gpExternalSecrets;
+
+/** Used by nodes that need a secret: this browser's unlocked vault, or (on the runner) the GP drive vault. */
 export function getSecret(name: string): string | undefined {
-  if (!key) return undefined;
+  if (!key) return external()?.get(name);
   touch();
   return secrets[name];
 }
@@ -131,6 +134,7 @@ export function getSecret(name: string): string | undefined {
 export function redact(text: string): string {
   let t = text;
   for (const [n, v] of Object.entries(secrets)) if (v && v.length >= 4) t = t.split(v).join(`[secret:${n}]`);
+  for (const [n, v] of external() || []) if (v && v.length >= 4) t = t.split(v).join(`[secret:${n}]`);
   return t;
 }
 

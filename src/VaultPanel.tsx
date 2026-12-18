@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as vault from './lib/vault';
 import * as g from './lib/google';
+import * as rn from './lib/runner';
 import type { Approval } from './lib/run';
 
 type Props = { signedIn: boolean; approve: (a: Approval) => Promise<boolean>; onClose: () => void };
@@ -38,9 +39,13 @@ export function VaultPanel({ signedIn, approve, onClose }: Props) {
     await vault.unlock(pw, f); clearPw();
   }, 'Unlocked the vault from the file');
 
+  const [drive, setDrive] = useState<string | null>(null);
+  useEffect(() => { if (rn.isPaired() && !rn.recentlyDown()) rn.status().then((s) => setDrive(s.driveVault || null), () => {}); }, []);
   const header = (
     <>
       <h3>🔒 Vault</h3>
+      {drive === 'unlocked' && <p className="ob-ok">✓ Using the GP drive vault: the background runner can use its secrets while GP is unlocked (memory only).</p>}
+      {drive === 'locked' && <p className="af-hint">The GP drive vault is connected but locked: unlock GP so the runner can use its secrets.</p>}
       <p className="af-hint">Keeps tokens and keys encrypted (AES-256-GCM, key from your master password).
         Your password is never stored or sent anywhere; if you forget it, the vault cannot be opened.</p>
     </>

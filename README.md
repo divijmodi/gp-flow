@@ -158,6 +158,14 @@ the laptop off; there it reads the GP Flow Drive folder directly and emails only
 - **Activity** (bottom of Daily review): what GP Flow filed or deleted, with **Undo**. Undoing a Google
   task or event deletes it again and asks you first; Ideas sheet rows and Notes doc text are removed by hand.
 
+### GP drive vault (secrets for the runner)
+When GP (the drive's assistant) is running and unlocked, it can lend secrets to the background runner, so
+schedules and Telegram work with no browser tab open. GP starts the runner with an address and a one-time token;
+the runner asks only for the secrets its flows use (plus `telegram_bot_token`), keeps them in memory, and
+forgets them when GP locks. The Vault panel says *Using the GP drive vault* when this is on. In the Inbox,
+**Let the runner listen** moves Telegram to the runner. The file format and the hand-over are in
+[docs/vault-format.md](docs/vault-format.md).
+
 ### Status, panic button and approval rules (🩺 Status)
 - **Status** checks every part: local AI, runner (paused? running flows, waiting approvals), Google, vault,
   Inbox, the offline app shell and storage.

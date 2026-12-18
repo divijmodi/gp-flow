@@ -47,7 +47,7 @@ export const listFlows = () => call<RunnerFlow[]>('/flows');
 export const runFlow = (id: string, input = '') => call<{ status: string; output: string; errors: string[]; ms: number }>(`/flows/${encodeURIComponent(id)}/run`, { method: 'POST', body: JSON.stringify({ input }) });
 export const syncInbox = (items: unknown[]) => call<{ count: number }>('/inbox', { method: 'PUT', body: JSON.stringify({ items }) });
 export const getInbox = () => call<any[]>('/inbox');
-export const saveSettings = (s: { ollamaUrl?: string; forceCpu?: boolean; model?: string }) => call('/settings', { method: 'PUT', body: JSON.stringify(s) });
+export const saveSettings = (s: { ollamaUrl?: string; forceCpu?: boolean; model?: string; tgOwnerChat?: string; tgOnRunner?: boolean }) => call('/settings', { method: 'PUT', body: JSON.stringify(s) });
 export const approvals = () => call<RunnerApproval[]>('/approvals');
 export const decide = (id: string, allow: boolean) => call(`/approvals/${id}`, { method: 'POST', body: JSON.stringify({ allow }) });
 /** Send audio to the runner, which transcribes it offline with Whisper from the drive. */
@@ -64,7 +64,8 @@ export async function transcribe(audio: Blob, lang = 'auto'): Promise<{ text: st
 export type McpServerInfo = { id: string; name: string; about?: string; error?: string; tools: { name: string; description?: string; readOnly?: boolean; inputSchema?: any }[] };
 export const mcpServers = () => call<McpServerInfo[]>('/mcp-servers');
 export const mcpCall = (id: string, tool: string, args: unknown) => call<{ text: string; isError: boolean }>(`/mcp-servers/${encodeURIComponent(id)}/call`, { method: 'POST', body: JSON.stringify({ tool, args }) });
-export const status = () => call<{ paused: boolean; running: string[]; approvals: number; flows: number }>('/status');
+export type RunnerStatus = { paused: boolean; running: string[]; approvals: number; flows: number; driveVault?: string; telegram?: string };
+export const status = () => call<RunnerStatus>('/status');
 export const panic = () => call('/panic', { method: 'POST' });
 export const resume = () => call('/resume', { method: 'POST' });
 export async function python(code: string, input: string, vars: Record<string, string>, opts: { timeout?: string; allowNetwork?: boolean }) {

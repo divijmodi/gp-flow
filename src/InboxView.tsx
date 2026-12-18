@@ -38,6 +38,23 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
   const [tgChat, setTgChat] = useState(localStorage.getItem('rioflow.tgOwnerChat') || '');
   const [listening, setListening] = useState(false);
   const [tgMsg, setTgMsg] = useState('');
+  // Telegram on the runner (with the GP drive vault): no browser tab needed.
+  const [runnerTg, setRunnerTg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rn.isPaired()) return;
+    const look = () => { if (!rn.recentlyDown()) rn.status().then((s) => setRunnerTg(s.telegram || 'off'), () => setRunnerTg(null)); };
+    look(); const t = setInterval(look, 20_000); return () => clearInterval(t);
+  }, []);
+  const runnerListen = async (on: boolean) => {
+    if (on && !tg.parseAllowList(tgChat).size) return setTgMsg('Enter your Telegram chat ID first (a number; ask @userinfobot).');
+    try {
+      if (on) stopListening('');
+      await rn.saveSettings({ ...(tgChat.trim() ? { tgOwnerChat: tgChat.trim() } : {}), tgOnRunner: on });
+      if (tgChat.trim()) localStorage.setItem('rioflow.tgOwnerChat', tgChat.trim());
+      setTgMsg(on ? 'Handing Telegram to the runner…' : 'The runner stopped listening.');
+      setTimeout(() => rn.status().then((s) => setRunnerTg(s.telegram || 'off'), () => {}), 1500);
+    } catch (e: any) { setTgMsg(e?.message || String(e)); }
+  };
   const tgAbort = useRef<AbortController | null>(null);
   const stopListening = (why = '') => { tgAbort.current?.abort(); tgAbort.current = null; setListening(false); setTgMsg(why); };
   useEffect(() => () => tgAbort.current?.abort(), []);
@@ -163,9 +180,15 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
         <span className="af-hint">Telegram</span>
         <input value={tgChat} placeholder="Your chat ID" aria-label="Your Telegram chat ID" disabled={listening}
           onChange={(e) => setTgChat(e.target.value)} />
-        {listening
-          ? <button className="on" onClick={() => stopListening('Stopped listening.')}>■ Stop listening</button>
-          : <button onClick={startListening}>Listen on Telegram</button>}
+        {runnerTg && runnerTg !== 'off'
+          ? <><span className="af-hint">Runner: {runnerTg === 'listening' ? '● listening, no tab needed' : runnerTg}</span>
+              <button onClick={() => runnerListen(false)}>Stop runner listening</button></>
+          : <>
+            {listening
+              ? <button className="on" onClick={() => stopListening('Stopped listening.')}>■ Stop listening</button>
+              : <button onClick={startListening}>Listen on Telegram</button>}
+            {runnerTg === 'off' && <button onClick={() => runnerListen(true)} title="Needs GP running and unlocked (it lends the bot token)">Let the runner listen</button>}
+          </>}
         {tgMsg && <span className="af-hint">{tgMsg}</span>}
       </div>
     </div>

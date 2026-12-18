@@ -240,7 +240,8 @@ const server = http.createServer(async (req, res) => {
     let m;
     if (p === '/panic' && req.method === 'POST') { panic(); return send(res, 200, { ok: true, paused: true }); }
     if (p === '/resume' && req.method === 'POST') { localStorage.removeItem('gpflow.paused'); log('Resumed.'); return send(res, 200, { ok: true, paused: false }); }
-    if (p === '/status' && req.method === 'GET') return send(res, 200, { paused: isPaused(), running: [...running], approvals: listApprovals().length, flows: listFlows().length });
+    if (p === '/status' && req.method === 'GET') return send(res, 200, { paused: isPaused(), running: [...running], approvals: listApprovals().length, flows: listFlows().length,
+      driveVault: helpers.driveVault?.status().status || 'not set up', telegram: helpers.telegram?.status() || 'off' });
     if (p === '/flows' && req.method === 'GET') return send(res, 200, listFlows());
     if ((m = p.match(/^\/flows\/([\w-]{1,64})$/))) {
       if (req.method === 'PUT') {
@@ -284,6 +285,9 @@ const server = http.createServer(async (req, res) => {
       if (typeof b.ollamaUrl === 'string' && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(b.ollamaUrl)) localStorage.setItem('rioflow.ollamaUrl', b.ollamaUrl);
       if (typeof b.forceCpu === 'boolean') localStorage.setItem('rioflow.forceCpu', b.forceCpu ? '1' : '0');
       if (b.envVars && typeof b.envVars === 'object') localStorage.setItem('gpflow.envVars', JSON.stringify(Object.fromEntries(Object.entries(b.envVars).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && typeof v === 'string').slice(0, 100))));
+      if (typeof b.tgOwnerChat === 'string' && /^[\d\s,;-]{0,80}$/.test(b.tgOwnerChat)) localStorage.setItem('rioflow.tgOwnerChat', b.tgOwnerChat);
+      if (typeof b.tgOnRunner === 'boolean') localStorage.setItem('gpflow.tgOnRunner', b.tgOnRunner ? '1' : '0');
+      if ('tgOnRunner' in b || 'tgOwnerChat' in b) helpers.telegram?.check?.();
       if (typeof b.model === 'string' && /^[\w.:/-]{1,80}$/.test(b.model)) localStorage.setItem('rioflow.inboxModel', b.model);
       return send(res, 200, { ok: true });
     }
@@ -304,8 +308,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Optional add-ons (scheduler, MCP) load before the server starts listening.
-for (const addon of ['./scheduler.mjs', './mcp.mjs', './mcp-bridge.mjs']) {
-  if (existsSync(new URL(addon, import.meta.url))) (await import(addon)).install({ ...helpers, extraRoutes, log });
+for (const addon of ['./drive-vault.mjs', './scheduler.mjs', './mcp.mjs', './mcp-bridge.mjs', './telegram.mjs']) {
+  if (existsSync(new URL(addon, import.meta.url))) (await import(addon)).install(Object.assign(helpers, { extraRoutes, log }));
 }
 
 server.listen(PORT, HOST, () => {
