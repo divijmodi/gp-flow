@@ -26,6 +26,8 @@ export type InboxItem = {
   deleted?: boolean; // tombstone so a delete also syncs
   filed?: { to: string; id: string; list?: string; link?: string; at: string };
   fileError?: string;
+  tags?: string[];      // Ideas board
+  expanded?: string;    // "Expand idea" plan
 };
 
 const LS = 'rioflow.inbox';

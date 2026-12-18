@@ -29,6 +29,7 @@ import * as envs from './lib/envs';
 import { Onboarding, ONBOARDED_KEY } from './Onboarding';
 import DashboardView from './components/DashboardView';
 import { KnowledgeView } from './components/KnowledgeView';
+import { AssistantView } from './AssistantView';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
@@ -95,7 +96,7 @@ function Editor() {
   const [vaultOpen, setVaultOpen] = useState(vault.isUnlocked());
   useEffect(() => vault.onVaultChange(() => setVaultOpen(vault.isUnlocked())), []);
   const { approve, dialog } = useApproval();
-  const [view, setView] = useState<'home' | 'flows' | 'templates' | 'knowledge' | 'inbox' | 'review'>(() => (localStorage.getItem('rioflow.view') as any) || 'home');
+  const [view, setView] = useState<'home' | 'flows' | 'templates' | 'knowledge' | 'assistant' | 'inbox' | 'review'>(() => (localStorage.getItem('rioflow.view') as any) || 'home');
   useEffect(() => { localStorage.setItem('rioflow.view', view); }, [view]);
   const [, bump] = useState(0);
   useEffect(() => inboxStore.onInboxChange(() => bump((n) => n + 1)), []);
@@ -306,6 +307,7 @@ function Editor() {
           <button className={view === 'flows' ? 'on' : ''} onClick={() => setView('flows')}>Flows</button>
           <button className={view === 'templates' ? 'on' : ''} onClick={() => setView('templates')}>Templates</button>
           <button className={view === 'inbox' ? 'on' : ''} onClick={() => setView('inbox')}>Inbox</button>
+          <button className={view === 'assistant' ? 'on' : ''} onClick={() => setView('assistant')}>Assistant</button>
           <button className={view === 'knowledge' ? 'on' : ''} onClick={() => setView('knowledge')}>Knowledge</button>
           <button className={view === 'review' ? 'on' : ''} onClick={() => setView('review')}>
             Daily review{toReview > 0 && <span className="af-badge">{toReview}</span>}</button>
@@ -377,6 +379,8 @@ function Editor() {
           if (nodes.length > 2 && !window.confirm('Replace the flow on the canvas with this template?')) return;
           open(d); setFileId(undefined); setView('flows');
         }} />
+      ) : view === 'assistant' ? (
+        <AssistantView models={models} />
       ) : view === 'knowledge' ? (
         <KnowledgeView models={models} signedIn={signedIn} />
       ) : view !== 'flows' ? (

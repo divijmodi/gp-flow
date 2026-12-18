@@ -168,3 +168,19 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-stepbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1500; background: var(--card); border: 2px solid var(--red); border-radius: 16px; padding: 10px 14px; width: min(560px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 6px; } .af-stepbar pre { margin: 0; max-height: 120px; overflow: auto; font-size: 12px; background: var(--surface); padding: 6px; border-radius: 8px; white-space: pre-wrap; }
 .af-versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; } .af-versions > li { border: 1px solid var(--border); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; } .af-versions-actions { display: flex; gap: 4px; } .af-versions-actions button { padding: 3px 10px; font-size: 12px; } .af-diff { margin: 0; padding-left: 16px; font-size: 12px; } .af-diff .add { color: #2e7d32; } .af-diff .del { color: var(--red); } .af-diff .chg { color: #ef6c00; }
 .af-env { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); }
+/* Assistant */
+.as-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.as-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
+.as-card p { margin: 0; } .as-card ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.as-edit { max-width: 520px; } .as-edit label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.as-edit input, .as-edit textarea, .as-search { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); }
+.as-search { flex: 1; min-width: 180px; }
+.as-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.as-tag { background: var(--red-soft); color: var(--red-dark); border-radius: 999px; padding: 1px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+.as-tag button { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; }
+.as-tag-input { width: 70px; font: inherit; font-size: 12px; border: 1px dashed var(--border); border-radius: 999px; padding: 1px 8px; background: transparent; color: var(--text); }
+.as-plan { white-space: pre-wrap; font: inherit; font-size: 13px; background: var(--surface); border-radius: 10px; padding: 8px; margin: 0; }
+.as-notes { white-space: pre-wrap; font-size: 13px; }
+.as-habit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.as-streak { font-weight: 700; color: var(--red); }
+.as-days { display: flex; gap: 3px; } .as-days span { width: 14px; height: 14px; border-radius: 4px; background: var(--border); } .as-days span.on { background: #2e7d32; }

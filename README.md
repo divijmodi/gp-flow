@@ -92,6 +92,16 @@ screen*). A small service worker keeps only the app's own files, so the editor o
 never stores answers from Google, the local AI, the runner or Telegram. On a phone, the local AI and the
 runner are on your laptop, so AI features work only on the laptop (or over your own network setup).
 
+### Assistant tab
+- **💡 Ideas**: every Inbox idea as a card. Add tags, *Group with AI* (the local AI sorts them into themes)
+  and *Expand idea* (a short plan: why, first steps, one risk).
+- **👤 People**: notes about people (birthday, kids' names, what they like). Names found in your Inbox are
+  suggested. The AI Agent can look someone up with the `recall_person` tool.
+- **🔥 Habits**: daily check-ins with streaks and the last 14 days. On Telegram: `/habit <name>`, `/habits`.
+- **🗓 Weekly review**: the last 7 days (captured, finished, ideas, overdue, habits) and the next 7, plus a
+  short AI-written review.
+- **🔎 Search**: one box over the Inbox, people, habits, runner flows and every knowledge base.
+
 ### Home, Templates and Knowledge
 - **Home** (the start page): quick capture, today's agenda (Google loads only when you press "Load today"),
   Inbox counts, local-AI status and recent runner runs.

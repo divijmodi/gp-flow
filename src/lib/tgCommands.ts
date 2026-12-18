@@ -7,8 +7,9 @@
 import * as inbox from './inbox';
 import { summarize, toText } from './today';
 import { chat } from './ollama';
+import * as habits from './habits';
 
-export const HELP = 'GP Flow commands:\n/today: what is on today\n/add <text>: save to Inbox\n/idea <text>: save an idea\n/ask <question>: ask the local AI\nOr just send any text to save it.';
+export const HELP = 'GP Flow commands:\n/today: what is on today\n/add <text>: save to Inbox\n/idea <text>: save an idea\n/habit <name>: check in a habit for today\n/habits: your habits and streaks\n/ask <question>: ask the local AI\nOr just send any text to save it.';
 
 export async function handle(text: string, model: string | null): Promise<string> {
   const m = text.trim().match(/^\/(\w+)(?:@\w+)?\s*([\s\S]*)$/);
@@ -22,6 +23,18 @@ export async function handle(text: string, model: string | null): Promise<string
       const it = inbox.add(arg, 'telegram');
       inbox.update(it.id, { status: 'sorted', kind: 'idea', title: arg.slice(0, 80), sortedBy: 'you', reviewed: false });
       return 'Idea saved ✓';
+    }
+    case 'habit': {
+      if (!arg) return 'Send it like: /habit run';
+      const h = habits.find(arg) || habits.add(arg);
+      const fresh = habits.checkIn(h.id);
+      const now = habits.all().find((x) => x.id === h.id) || h; // re-read after the check-in
+      return `${fresh ? '✓' : 'Already done today:'} ${now.name}, ${habits.streak(now)}-day streak 🔥`;
+    }
+    case 'habits': {
+      const list = habits.all();
+      if (!list.length) return 'No habits yet. Start one with /habit <name>.';
+      return list.map((h) => `${h.days.includes(habits.day()) ? '✅' : '⬜'} ${h.name}: ${habits.streak(h)}-day streak, ${habits.doneThisWeek(h)}/7 this week`).join('\n');
     }
     case 'ask': {
       if (!arg) return 'Send it like: /ask how many days until 1 March?';

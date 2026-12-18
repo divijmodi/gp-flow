@@ -56,5 +56,9 @@ export const TOOLS: Record<string, Tool> = {
 };
 
 TOOLS.search_knowledge = SEARCH_KNOWLEDGE_TOOL as Tool;
+TOOLS.recall_person = {
+  spec: spec('recall_person', "Look up the owner's notes about a person (and Inbox items that mention them).", { name: { type: 'string', description: 'The person\'s name' } }, ['name']),
+  run: async (a) => (await import('./people')).recall(String(a.name ?? '')),
+};
 
 export const TOOL_NAMES = Object.keys(TOOLS);
