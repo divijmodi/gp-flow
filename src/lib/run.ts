@@ -332,6 +332,11 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       for (const [k, v] of Object.entries(obj)) if (/^[\w-]{1,40}$/.test(k)) vars[prefix + k] = typeof v === 'string' ? v : JSON.stringify(v);
       return { output: JSON.stringify(obj, null, 2) };
     }
+    case 'weather': {
+      const w = await (await import('./weather')).getWeather(T(cfg.city || '{{vars.city}}'), ctx.signal);
+      Object.assign(vars, { weather: w.text, weather_now: `${w.now.temp}°C ${w.now.desc}`, weather_high: String(w.today.high), weather_low: String(w.today.low), weather_rain: String(w.today.rainChance) });
+      return { output: w.text };
+    }
     case 'backupAge': {
       // Days since anything in the GP Flow Drive folder last changed (Drive when signed in, else this browser's record).
       const g = await import('./google');
@@ -361,7 +366,13 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
           };
         } catch (e: any) { t.google = { note: `(Google not included: ${e?.message || e})` }; }
       }
-      return { output: toText(t) };
+      // Weather line when a city is known (vars.city from the variable set) and weather isn't turned off.
+      const extra: string[] = [];
+      if (!/^n/i.test(cfg.weather || 'yes') && vars.city) {
+        try { extra.push((await (await import('./weather')).getWeather(vars.city, ctx.signal)).text); }
+        catch (e: any) { extra.push(`(Weather not included: ${e?.message || e})`); }
+      }
+      return { output: toText(t, extra) };
     }
     case 'set': {
       if (cfg.key) vars[cfg.key] = T(cfg.value);

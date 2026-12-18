@@ -56,6 +56,15 @@ export const TOOLS: Record<string, Tool> = {
 };
 
 TOOLS.search_knowledge = SEARCH_KNOWLEDGE_TOOL as Tool;
+TOOLS.get_weather = {
+  spec: spec('get_weather', 'Current weather and today\'s forecast (high, low, chance of rain) for a city. Leave city empty to use the owner\'s usual city.',
+    { city: { type: 'string', description: 'City name, e.g. "Ahmedabad"; optional' } }),
+  run: async (a, ctx) => {
+    const city = String(a.city || ctx.vars.city || '').trim();
+    if (!city) return 'Which city? (The owner can set "city" in a variable set so it is known by default.)';
+    return (await (await import('./weather')).getWeather(city, ctx.signal)).text;
+  },
+};
 TOOLS.recall_person = {
   spec: spec('recall_person', "Look up the owner's notes about a person (and Inbox items that mention them).", { name: { type: 'string', description: 'The person\'s name' } }, ['name']),
   run: async (a) => (await import('./people')).recall(String(a.name ?? '')),

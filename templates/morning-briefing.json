@@ -4,11 +4,12 @@
   "name": "Morning briefing",
   "icon": "☀️",
   "category": "Daily",
-  "description": "Every morning at 7:30: today's tasks, events and important unread emails, summarized by the local AI and sent to you on Telegram and as a notification.",
+  "description": "Every morning at 7:30: today's weather, tasks, events and important unread emails, summarized by the local AI and sent to you on Telegram and as a notification.",
   "setup": [
     "Google sign-in (Tasks, Calendar, Gmail scopes are asked for on first use)",
     "Telegram bot token saved in the vault as \"telegram_bot_token\", and your chat id in ownerChatIds",
-    "Ollama running with at least one model"
+    "Ollama running with at least one model",
+    "For the weather: set \"city\" in a variable set (Flows toolbar → Edit variable sets…), or type the city in the Weather node"
   ],
   "flow": {
     "nodes": [
@@ -77,6 +78,20 @@
         }
       },
       {
+        "id": "wx",
+        "type": "weather",
+        "position": {
+          "x": 260,
+          "y": 440
+        },
+        "data": {
+          "label": "Weather",
+          "config": {
+            "city": "{{vars.city}}"
+          }
+        }
+      },
+      {
         "id": "sum",
         "type": "chat",
         "position": {
@@ -88,7 +103,7 @@
           "config": {
             "model": "",
             "system": "You write short, friendly morning briefings. Use plain text, no markdown tables.",
-            "prompt": "Here is my data for today (tasks, calendar events, unread important emails, as JSON):\n\n{{input}}\n\nWrite a briefing under 150 words: the top 3 things to do, the schedule in time order, and which emails need a reply."
+            "prompt": "Here is my data for today (weather, tasks, calendar events, unread important emails, as JSON):\n\n{{input}}\n\nWrite a briefing under 150 words: the top 3 things to do, the schedule in time order, and which emails need a reply."
           }
         }
       },
@@ -141,6 +156,11 @@
         "target": "mail"
       },
       {
+        "id": "e3w",
+        "source": "trig",
+        "target": "wx"
+      },
+      {
         "id": "e4",
         "source": "tasks",
         "target": "sum"
@@ -164,6 +184,11 @@
         "id": "e8",
         "source": "sum",
         "target": "tg"
+      },
+      {
+        "id": "e6w",
+        "source": "wx",
+        "target": "sum"
       }
     ]
   }

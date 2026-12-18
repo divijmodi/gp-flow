@@ -3,8 +3,8 @@
 export type Env = { id: string; name: string; vars: Record<string, string> };
 const KEY = 'gpflow.envs', ACTIVE = 'gpflow.activeEnv';
 const DEFAULTS: Env[] = [
-  { id: 'home', name: 'Home', vars: { place: 'home' } },
-  { id: 'office', name: 'Office', vars: { place: 'office' } },
+  { id: 'home', name: 'Home', vars: { place: 'home', city: '' } },
+  { id: 'office', name: 'Office', vars: { place: 'office', city: '' } },
 ];
 export const list = (): Env[] => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || DEFAULTS; } catch { return DEFAULTS; } };
 export const save = (e: Env[]) => localStorage.setItem(KEY, JSON.stringify(e));
