@@ -99,7 +99,9 @@ or Claude APIs; the AI is local Ollama.
 - Apps Script exports: tested against stand-ins only; the owner deploys them.
 - The offline app shell (service worker): the built-in test browser blocks service workers; check in Chrome.
 - Describe image: no vision model installed yet (the drive session handles moondream).
-- The NVIDIA cloud with a real key (owner adds `nvidia_api_key` to the vault); the default model choice and speed.
+- The NVIDIA cloud with a real key (owner adds `nvidia_api_key` to the vault): speed and tool calling of the default
+  model `nvidia/nemotron-3.5-lightning-30b-a3b` (the proxy, routing and errors are tested with a fake key and mocks).
+  Streaming answers are not built yet.
 
 ### Known limits
 - Everything AI runs on CPU on this laptop: about 30-90 s per AI step, and minutes to load a model the first time.

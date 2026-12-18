@@ -27,7 +27,10 @@ Open http://127.0.0.1:5173. The canvas, JSON import and export work without Goog
 ### AI brain: Local, Smart hybrid or Cloud
 Click **🧠 AI** in the toolbar. **Local** runs everything on this computer. **Smart hybrid** (the default
 once `nvidia_api_key` is in the vault) sends *general* prompts to NVIDIA's free API (`integrate.api.nvidia.com`,
-model `meta/llama-3.1-8b-instruct` unless you change it) for speed. **Cloud** does that for every prompt that
+model `nvidia/nemotron-3.5-lightning-30b-a3b` unless you pick another: *Show NVIDIA's current models*) for speed.
+NVIDIA doesn't accept calls straight from a web page, so the app sends them through the paired **background
+runner**, which forwards them only to that one address and never logs them. Without a paired runner, answers
+are local (the app says so). NVIDIA retires models over time; if one is gone, GP Flow says so and answers locally. **Cloud** does that for every prompt that
 isn't personal. In every mode, personal data stays local:
 - email, calendar and task details, Inbox items, people notes, knowledge-base text and images;
 - vault values;

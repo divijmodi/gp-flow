@@ -103,6 +103,11 @@ function Editor() {
     } catch { /* runner off: no badge */ setRunnerApprovals([]); }
   }, []);
   useEffect(() => { pollApprovals(); const t = setInterval(pollApprovals, 5000); return () => clearInterval(t); }, [pollApprovals]);
+  // Does the paired runner hold a borrowed NVIDIA key (GP drive vault)? Then cloud AI works without the browser vault.
+  useEffect(() => {
+    const look = () => { if (rn.isPaired() && !rn.recentlyDown()) rn.status().then((s) => brain.setRunnerHasKey(!!s.cloudKey), () => brain.setRunnerHasKey(false)); };
+    look(); const t = setInterval(look, 60_000); return () => clearInterval(t);
+  }, []);
   // Smart reminders: time ones are checked every 30 s; "when I'm at" ones fire when that variable set is active.
   const fireReminders = (list: reminders.Reminder[]) => list.forEach((r) => { reminders.fired(r); toast(`⏰ ${r.text}`); });
   useEffect(() => {
@@ -647,6 +652,7 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
 /** AI brain: Local / Smart hybrid / Cloud, the cloud model, and Private mode. */
 function BrainSettings({ onChange }: { onChange: () => void }) {
   const [b, setB] = useState(brain.getBrain()); const [m, setM] = useState(brain.getCloudModel()); const [p, setP] = useState(brain.isPrivateMode());
+  const [cloudList, setCloudList] = useState<string[]>([]);
   const sync = (s: Partial<{ aiBrain: string; cloudModel: string; privateMode: boolean }>) => { if (rn.isPaired()) rn.saveSettings(s).catch(() => {}); onChange(); };
   const key = brain.hasKey();
   return (
@@ -658,7 +664,10 @@ function BrainSettings({ onChange }: { onChange: () => void }) {
           <option value="cloud">☁️ Cloud first (still never personal data)</option>
         </select></label>
       {b !== 'local' && <>
-        <label>Cloud model (NVIDIA)<input value={m} onChange={(e) => setM(e.target.value)} onBlur={() => { brain.setCloudModel(m); sync({ cloudModel: m }); }} placeholder={brain.DEFAULT_CLOUD_MODEL} /></label>
+        <label>Cloud model (NVIDIA)<input list="af-cloud-models" value={m} onChange={(e) => setM(e.target.value)} onBlur={() => { brain.setCloudModel(m); sync({ cloudModel: m }); }} placeholder={brain.DEFAULT_CLOUD_MODEL} /></label>
+        <datalist id="af-cloud-models">{cloudList.map((x) => <option key={x} value={x} />)}</datalist>
+        {rn.isPaired() ? <button onClick={() => rn.cloudModels().then(setCloudList, (e) => setCloudList([String(e?.message || e)]))}>Show NVIDIA's current models</button>
+          : <p className="af-status">{rn.CLOUD_NEEDS_RUNNER} (⚙ Runner): NVIDIA doesn't accept calls straight from a web page.</p>}
         <p className={key ? 'af-hint' : 'af-status'}>{key ? `Uses the "${brain.KEY_NAME}" key from the vault, only with ${brain.CLOUD_HOST}.`
           : `No "${brain.KEY_NAME}" available: unlock the vault (or GP) and add it there. Until then everything runs locally.`}</p>
         <p className="af-hint">Never sent to the cloud: email, calendar and task details, Inbox items, people notes, knowledge-base text, images, vault values, and anything from a node marked 🔒 Private. If the cloud is slow (over 15 s) or fails, GP Flow answers locally and says so.</p>

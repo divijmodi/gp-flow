@@ -11,6 +11,7 @@ const E = await import('../runner/dist/engine.mjs');
 E.reloadInbox();
 globalThis.__gpExternalSecrets = new Map([['nvidia_api_key', 'nvapi-FAKE-test-only']]);
 const cloudCalls = []; let cloudMode = 'ok';
+const originalComplete = E.cloudApi.complete;
 E.cloudApi.complete = async (body) => {
   cloudCalls.push(JSON.stringify(body));
   if (cloudMode === 'fail') throw new Error('the cloud took longer than 15 s');
@@ -56,6 +57,40 @@ localStorage.setItem('gpflow.privateMode', '0'); localStorage.setItem('gpflow.ai
 await run('9 brain = Local, general prompt', [N('t', 'manualTrigger', { input: 'What is 2+2?' }), chatN()], [e('t', 'c')], 'c');
 localStorage.setItem('gpflow.aiBrain', 'cloud'); globalThis.__gpExternalSecrets.clear();
 await run('10 Cloud brain but no key', [N('t', 'manualTrigger', { input: 'What is 2+2?' }), chatN()], [e('t', 'c')], 'c');
+// ---- The app's path: in the browser, cloud calls go through the paired runner's proxy ----
+console.log('\n-- app path (through the runner proxy) --');
+globalThis.document = {}; // look like the browser
+localStorage.setItem('gpflow.aiBrain', 'hybrid'); globalThis.__gpExternalSecrets.set('nvidia_api_key', 'nvapi-FAKE-test-only');
+E.cloudApi.complete = originalComplete; // the real browser branch, which posts to the runner
+const proxyCalls = [];
+const fetchBefore = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (String(url).includes('127.0.0.1:8800/ai/cloud')) {
+    proxyCalls.push(String(init.body)); cloudCalls.push(String(init.body));
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'CLOUD VIA RUNNER' } }] }), { status: 200 });
+  }
+  return fetchBefore(url, init);
+};
+localStorage.setItem('gpflow.runnerToken', 'paired-test-token-1234567890');
+await run('11 app, paired: general prompt via runner', [N('t', 'manualTrigger', { input: 'Name three planets' }), chatN()], [e('t', 'c')], 'c', undefined, 'cloud');
+await run('12 app, paired: Inbox data stays local', [N('t', 'manualTrigger', {}), N('d', 'today', { weather: 'no' }), chatN()], [e('t', 'd'), e('d', 'c')], 'c');
+await run('13 app, paired: private node stays local', [N('t', 'manualTrigger', { input: 'my bank PIN hint', private: 'yes' }), chatN()], [e('t', 'c')], 'c');
+localStorage.removeItem('gpflow.runnerToken');
+const unpaired = await run('14 app, NOT paired: general prompt', [N('t', 'manualTrigger', { input: 'Name three planets' }), chatN()], [e('t', 'c')], 'c');
+if (!/runner running and paired/.test(unpaired.r?.aiNote || '')) { failures++; console.log('   missing the "needs the runner" note'); }
+delete globalThis.document;
+
+// ---- The proxy only ever talks to integrate.api.nvidia.com ----
+console.log('\n-- proxy address checks --');
+const P = await import('../runner/cloud-proxy.mjs');
+const bad = ['https://evil.example.com/v1/chat/completions', 'http://integrate.api.nvidia.com/v1/chat/completions', 'https://integrate.api.nvidia.com.evil.com/v1/chat/completions',
+  'https://integrate.api.nvidia.com/v1/other', 'https://user@integrate.api.nvidia.com/v1/chat/completions', 'https://integrate.api.nvidia.com/v1/chat/completions?x=https://evil.com', 'file:///etc/passwd'];
+for (const u of bad) { let refused = false; try { P.buildForward({ model: 'm', messages: [] }, 'k', u); } catch { refused = true; } if (!refused || P.isAllowedCloudUrl(u)) { failures++; console.log('   NOT refused:', u); } }
+const fwd = P.buildForward({ model: 'm', messages: [{ role: 'user', content: 'hi' }], url: 'https://evil.example.com', base_url: 'https://evil.example.com', stream: true }, 'k');
+const sentBody = JSON.parse(fwd.init.body);
+if (fwd.url !== 'https://integrate.api.nvidia.com/v1/chat/completions' || 'url' in sentBody || 'base_url' in sentBody || sentBody.stream !== false) { failures++; console.log('   forwarded request not clean:', fwd.url, Object.keys(sentBody)); }
+console.log(`refused ${bad.length} other addresses; extra fields stripped: ${!('url' in sentBody) && !('base_url' in sentBody)}`);
+
 const leaked = cloudCalls.some((b) => b.includes('PERSONAL-MARKER-42')), keyInBody = cloudCalls.some((b) => b.includes('nvapi-FAKE'));
 console.log('Personal data in any cloud call:', leaked, '| key inside any request body:', keyInBody);
 rmSync(dir, { recursive: true, force: true });

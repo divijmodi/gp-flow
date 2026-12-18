@@ -64,7 +64,7 @@ export async function transcribe(audio: Blob, lang = 'auto'): Promise<{ text: st
 export type McpServerInfo = { id: string; name: string; about?: string; error?: string; tools: { name: string; description?: string; readOnly?: boolean; inputSchema?: any }[] };
 export const mcpServers = () => call<McpServerInfo[]>('/mcp-servers');
 export const mcpCall = (id: string, tool: string, args: unknown) => call<{ text: string; isError: boolean }>(`/mcp-servers/${encodeURIComponent(id)}/call`, { method: 'POST', body: JSON.stringify({ tool, args }) });
-export type RunnerStatus = { paused: boolean; running: string[]; approvals: number; flows: number; driveVault?: string; telegram?: string };
+export type RunnerStatus = { paused: boolean; running: string[]; approvals: number; flows: number; driveVault?: string; telegram?: string; cloudKey?: boolean };
 export const status = () => call<RunnerStatus>('/status');
 export const panic = () => call('/panic', { method: 'POST' });
 export const resume = () => call('/resume', { method: 'POST' });
@@ -77,4 +77,20 @@ export type CatalogEntry = { id: string; name: string; about: string; kind: 'npm
 export const mcpCatalog = () => call<CatalogEntry[]>('/mcp-catalog');
 export const mcpInstall = (id: string) => call(`/mcp-catalog/${encodeURIComponent(id)}/install`, { method: 'POST' });
 export const mcpEnable = (id: string, on: boolean) => call(`/mcp-catalog/${encodeURIComponent(id)}/enable`, { method: 'POST', body: JSON.stringify({ on }) });
+/** Cloud AI through the runner's proxy (NVIDIA doesn't accept calls from web pages). The key, if the
+ *  browser vault has it, travels in a header over localhost only; otherwise the runner borrows it from GP. */
+export async function cloudComplete(body: unknown, key: string | undefined, signal?: AbortSignal): Promise<any> {
+  const tok = localStorage.getItem(TOKEN_KEY);
+  if (!tok) throw new Error(CLOUD_NEEDS_RUNNER);
+  let r: Response;
+  try {
+    r = await fetch(`${getRunnerUrl()}/ai/cloud`, { method: 'POST', signal, body: JSON.stringify(body),
+      headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json', ...(key ? { 'X-Cloud-Key': key } : {}) } });
+  } catch (e: any) { if (e?.name === 'AbortError' && signal?.aborted) throw e; lastDown = Date.now(); throw new Error(CLOUD_NEEDS_RUNNER); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `the cloud answered ${r.status}`);
+  return j;
+}
+export const cloudModels = () => call<string[]>('/ai/cloud-models');
+export const CLOUD_NEEDS_RUNNER = 'Cloud AI needs the GP Flow runner running and paired';
 export const runs = () => call<RunRecord[]>('/runs');

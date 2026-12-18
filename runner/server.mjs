@@ -201,7 +201,7 @@ function cors(req, res) {
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Cloud-Key, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id');
     if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true');
@@ -241,7 +241,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/panic' && req.method === 'POST') { panic(); return send(res, 200, { ok: true, paused: true }); }
     if (p === '/resume' && req.method === 'POST') { localStorage.removeItem('gpflow.paused'); log('Resumed.'); return send(res, 200, { ok: true, paused: false }); }
     if (p === '/status' && req.method === 'GET') return send(res, 200, { paused: isPaused(), running: [...running], approvals: listApprovals().length, flows: listFlows().length,
-      driveVault: helpers.driveVault?.status().status || 'not set up', telegram: helpers.telegram?.status() || 'off' });
+      driveVault: helpers.driveVault?.status().status || 'not set up', telegram: helpers.telegram?.status() || 'off', cloudKey: !!helpers.cloudKeyAvailable?.() });
     if (p === '/flows' && req.method === 'GET') return send(res, 200, listFlows());
     if ((m = p.match(/^\/flows\/([\w-]{1,64})$/))) {
       if (req.method === 'PUT') {
@@ -311,7 +311,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Optional add-ons (scheduler, MCP) load before the server starts listening.
-for (const addon of ['./drive-vault.mjs', './scheduler.mjs', './mcp.mjs', './mcp-bridge.mjs', './telegram.mjs']) {
+for (const addon of ['./drive-vault.mjs', './cloud-proxy.mjs', './scheduler.mjs', './mcp.mjs', './mcp-bridge.mjs', './telegram.mjs']) {
   if (existsSync(new URL(addon, import.meta.url))) (await import(addon)).install(Object.assign(helpers, { extraRoutes, log }));
 }
 
