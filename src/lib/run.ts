@@ -369,9 +369,9 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       let at: string | null = null, where = 'Drive';
       if (typeof document !== 'undefined' && g.isSignedIn()) at = await g.lastDriveSave();
       else { at = g.lastDriveSaveLocal(); where = 'this browser\'s record of Drive saves'; }
-      if (!at) { vars.backup_days = '9999'; return { output: '9999' }; }
+      if (!at) { vars.backup_days = '9999'; vars.backup_text = 'has never been saved to Drive'; return { output: '9999' }; }
       const days = Math.floor((Date.now() - new Date(at).getTime()) / 86400000);
-      vars.backup_days = String(days); vars.backup_at = at;
+      vars.backup_days = String(days); vars.backup_at = at; vars.backup_text = days === 0 ? 'was saved today' : `is ${days} day${days === 1 ? '' : 's'} old`;
       ctx.notify(`Last backup ${days} day(s) ago (${new Date(at).toLocaleString()}, from ${where}).`);
       return { output: String(days) };
     }

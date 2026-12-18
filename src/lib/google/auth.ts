@@ -30,6 +30,7 @@ function loadGis(): Promise<void> {
 export async function getToken(scope: GoogleScope): Promise<string> {
   const t = tokens.get(scope);
   if (t && Date.now() < t.expiresAt) return t.value;
+  if (typeof document === 'undefined') throw new Error('Google nodes run in the GP Flow app (they use your Google sign-in there), not on the background runner. Run this flow in the app, or use Export to Apps Script.');
   if (!hasClientId()) throw new Error('No Google Client ID set (see README).');
   await loadGis();
   return new Promise<string>((resolve, reject) => {

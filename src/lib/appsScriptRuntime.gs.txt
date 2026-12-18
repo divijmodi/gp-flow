@@ -135,9 +135,9 @@ function gpRunNode_(node, cfg, input, vars) {
       var newest = null, names = ['GP Flow', 'Rio Flow'];
       names.forEach(function (n) { var fs = DriveApp.getFoldersByName(n); while (fs.hasNext()) { var files = fs.next().getFiles();
         while (files.hasNext()) { var d = files.next().getLastUpdated(); if (!newest || d > newest) newest = d; } } });
-      if (!newest) { vars.backup_days = '9999'; return { output: '9999' }; }
+      if (!newest) { vars.backup_days = '9999'; vars.backup_text = 'has never been saved to Drive'; return { output: '9999' }; }
       var days = Math.floor((Date.now() - newest.getTime()) / 86400000);
-      vars.backup_days = String(days); vars.backup_at = newest.toISOString();
+      vars.backup_days = String(days); vars.backup_at = newest.toISOString(); vars.backup_text = days === 0 ? 'was saved today' : 'is ' + days + ' day' + (days === 1 ? '' : 's') + ' old';
       return { output: String(days) };
     }
     default:

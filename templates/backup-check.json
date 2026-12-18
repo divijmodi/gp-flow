@@ -12,15 +12,80 @@
   ],
   "flow": {
     "nodes": [
-      { "id": "when", "type": "schedule", "position": { "x": 0, "y": 80 }, "data": { "label": "Every day 20:00", "config": { "when": "every day at 20:00", "input": "", "enabled": "yes" } } },
-      { "id": "age", "type": "backupAge", "position": { "x": 240, "y": 80 }, "data": { "label": "Last Drive backup", "config": {} } },
-      { "id": "old", "type": "ifElse", "position": { "x": 480, "y": 80 }, "data": { "label": "Older than 7 days?", "config": { "condition": "> 7" } } },
-      { "id": "warn", "type": "notify", "position": { "x": 720, "y": 20 }, "data": { "label": "Warn me", "config": { "message": "Your GP Flow backup in Drive is {{vars.backup_days}} days old. Open GP Flow and press Save to Drive (and Sync with Drive in the Inbox)." } } }
+      {
+        "id": "when",
+        "type": "schedule",
+        "position": {
+          "x": 0,
+          "y": 80
+        },
+        "data": {
+          "label": "Every day 20:00",
+          "config": {
+            "when": "every day at 20:00",
+            "input": "",
+            "enabled": "yes"
+          }
+        }
+      },
+      {
+        "id": "age",
+        "type": "backupAge",
+        "position": {
+          "x": 240,
+          "y": 80
+        },
+        "data": {
+          "label": "Last Drive backup",
+          "config": {}
+        }
+      },
+      {
+        "id": "old",
+        "type": "ifElse",
+        "position": {
+          "x": 480,
+          "y": 80
+        },
+        "data": {
+          "label": "Older than 7 days?",
+          "config": {
+            "condition": "> 7"
+          }
+        }
+      },
+      {
+        "id": "warn",
+        "type": "notify",
+        "position": {
+          "x": 720,
+          "y": 20
+        },
+        "data": {
+          "label": "Warn me",
+          "config": {
+            "message": "Your GP Flow backup in Drive {{vars.backup_text}}. Open GP Flow and press Save to Drive (and Sync with Drive in the Inbox)."
+          }
+        }
+      }
     ],
     "edges": [
-      { "id": "e1", "source": "when", "target": "age" },
-      { "id": "e2", "source": "age", "target": "old" },
-      { "id": "e3", "source": "old", "target": "warn", "sourceHandle": "true" }
+      {
+        "id": "e1",
+        "source": "when",
+        "target": "age"
+      },
+      {
+        "id": "e2",
+        "source": "age",
+        "target": "old"
+      },
+      {
+        "id": "e3",
+        "source": "old",
+        "target": "warn",
+        "sourceHandle": "true"
+      }
     ]
   }
 }

@@ -65,6 +65,8 @@ const int = (s: string | undefined, d: number, lo: number, hi: number) => Math.m
 
 /** Run one RAG node. `T` is run.ts's template for this node. Returns undefined if not a RAG node. */
 export async function runRagNode(type: string | undefined, cfg: Record<string, string>, T: (s: string) => string, ctx: { signal: AbortSignal; notify: (m: string) => void }): Promise<Partial<NodeResult> | undefined> {
+  if ((type === 'ragAdd' || type === 'ragAsk') && typeof indexedDB === 'undefined')
+    throw new Error('Knowledge bases are kept in your browser: run this flow in the GP Flow app, not on the background runner.');
   switch (type) {
     case 'ragAdd': {
       const text = T(cfg.text || '{{input}}');
