@@ -24,7 +24,7 @@ const CLOUD_TIMEOUT = 15_000;
 export const hasKey = () => !!vault.getSecret(KEY_NAME) || (inBrowser() && runnerHasKey);
 export const getBrain = (): Brain => (localStorage.getItem('gpflow.aiBrain') as Brain) || (hasKey() ? 'hybrid' : 'local');
 export const setBrain = (b: Brain) => localStorage.setItem('gpflow.aiBrain', b);
-export const getCloudModel = () => localStorage.getItem('gpflow.cloudModel') || DEFAULT_CLOUD_MODEL;
+export const getCloudModel = () => { const m = localStorage.getItem('gpflow.cloudModel') || ''; return m && !/^(openai|google|anthropic)\/|gpt|gemini|gemma|claude/i.test(m) ? m : DEFAULT_CLOUD_MODEL; };
 export const setCloudModel = (m: string) => (m.trim() ? localStorage.setItem('gpflow.cloudModel', m.trim()) : localStorage.removeItem('gpflow.cloudModel'));
 export const isPrivateMode = () => localStorage.getItem('gpflow.privateMode') === '1';
 export const setPrivateMode = (on: boolean) => localStorage.setItem('gpflow.privateMode', on ? '1' : '0');
@@ -65,7 +65,8 @@ export const cloud = {
   },
 };
 
-const toOpenAI = (msgs: AgentMsg[]) => msgs.map((m) => {
+/** Messages in the chat-completions format NVIDIA's API uses. */
+const toChatCompletions = (msgs: AgentMsg[]) => msgs.map((m) => {
   if (m.role === 'tool') return { role: 'tool', content: m.content, tool_call_id: (m as any).tool_call_id || m.tool_name || 'call' };
   if (m.role === 'assistant' && m.tool_calls?.length) return { role: 'assistant', content: m.content || '', tool_calls: m.tool_calls.map((c: any, i) => ({
     id: c.id || `call_${i}`, type: 'function', function: { name: c.function.name, arguments: typeof c.function.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function.arguments || {}) } })) };
@@ -94,7 +95,7 @@ export async function routedTurn(localModel: string, messages: AgentMsg[], tools
   const r = route(personal);
   if (r.via === 'cloud') {
     try {
-      const j = await cloud.complete({ model: getCloudModel(), messages: toOpenAI(messages), tools: tools.length ? tools : undefined, temperature: 0.2, max_tokens: 1024, stream: false }, signal);
+      const j = await cloud.complete({ model: getCloudModel(), messages: toChatCompletions(messages), tools: tools.length ? tools : undefined, temperature: 0.2, max_tokens: 1024, stream: false }, signal);
       const m = j.choices?.[0]?.message || {};
       const calls = (m.tool_calls || []).map((c: any) => ({ id: c.id, function: { name: c.function?.name, arguments: c.function?.arguments } }));
       return { value: { role: 'assistant', content: m.content || '', tool_calls: calls.length ? calls : undefined }, via: 'cloud', model: getCloudModel() };
@@ -105,5 +106,8 @@ export async function routedTurn(localModel: string, messages: AgentMsg[], tools
   }
   return { value: await chatTurn(localModel, messages, tools, signal), via: 'local', model: localModel, note: r.note };
 }
+
+/** Owner's rule: never OpenAI, Google (Gemini, Gemma) or Anthropic models, even through NVIDIA's catalogue. */
+export const BLOCKED_MODEL = /^(openai|google|anthropic)\/|gpt|gemini|gemma|claude/i;
 
 export const badge = (via?: Via) => (via === 'cloud' ? '☁️ cloud' : via === 'local' ? '💻 local' : '');

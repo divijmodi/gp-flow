@@ -50,8 +50,9 @@ and approval prompts before any action that changes something (file writes, code
 
 ## Personal assistant hub
 GP Flow is also the owner's personal assistant: everything from a message to a task to an idea is
-captured, sorted by the local AI and filed in the owner's Google account. All free; no Gemini, OpenAI
-or Claude APIs; the AI is local Ollama.
+captured, sorted by the AI and filed in the owner's Google account. All free. The AI is local Ollama, plus
+NVIDIA's free API in Smart hybrid for general (never personal) prompts. Never OpenAI, Google Gemini/Gemma or
+Anthropic APIs or models, not even as options or fallbacks (the runner's proxy refuses them).
 
 - **Google integrations** (project Google account, OAuth in the browser, minimal scopes, each added only
   when its feature is built): Gmail (read, summarize, draft; sending always needs approval), Calendar,

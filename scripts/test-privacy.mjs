@@ -90,6 +90,11 @@ const fwd = P.buildForward({ model: 'm', messages: [{ role: 'user', content: 'hi
 const sentBody = JSON.parse(fwd.init.body);
 if (fwd.url !== 'https://integrate.api.nvidia.com/v1/chat/completions' || 'url' in sentBody || 'base_url' in sentBody || sentBody.stream !== false) { failures++; console.log('   forwarded request not clean:', fwd.url, Object.keys(sentBody)); }
 console.log(`refused ${bad.length} other addresses; extra fields stripped: ${!('url' in sentBody) && !('base_url' in sentBody)}`);
+for (const m of ['openai/gpt-oss-20b', 'google/gemma-3-12b-it', 'anthropic/claude-x', 'meta/gemini-test']) {
+  let refused = false; try { P.buildForward({ model: m, messages: [{ role: 'user', content: 'hi' }] }, 'k'); } catch { refused = true; }
+  if (!refused) { failures++; console.log('   model NOT refused:', m); }
+}
+console.log('refused OpenAI, Google and Anthropic models');
 
 const leaked = cloudCalls.some((b) => b.includes('PERSONAL-MARKER-42')), keyInBody = cloudCalls.some((b) => b.includes('nvapi-FAKE'));
 console.log('Personal data in any cloud call:', leaked, '| key inside any request body:', keyInBody);

@@ -13,11 +13,15 @@ export function isAllowedCloudUrl(url) {
   catch { return false; }
 }
 
-/** The forwarded request: only known OpenAI-style fields, always to CLOUD_URL. */
+// Owner's rule: never OpenAI, Google (Gemini, Gemma) or Anthropic models, even through NVIDIA's catalogue.
+export const BLOCKED_MODEL = /^(openai|google|anthropic)\/|gpt|gemini|gemma|claude/i;
+
+/** The forwarded request: only known chat-completions fields, always to CLOUD_URL. */
 export function buildForward(body, key, url = CLOUD_URL) {
   if (!isAllowedCloudUrl(url)) throw new Error('Refused: the cloud proxy only talks to integrate.api.nvidia.com');
   if (!key || typeof key !== 'string' || key.length > 500) throw new Error('No NVIDIA key');
   if (!body || typeof body !== 'object' || !Array.isArray(body.messages) || typeof body.model !== 'string') throw new Error('Not a chat request');
+  if (BLOCKED_MODEL.test(body.model)) throw new Error('Refused: OpenAI, Google and Anthropic models are not used in GP Flow');
   const clean = Object.fromEntries(Object.entries(body).filter(([k]) => ALLOWED_FIELDS.has(k)));
   clean.stream = false;
   return { url, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(clean) } };
@@ -47,7 +51,7 @@ export function install(h) {
     let ids = [];
     try { const j = await (await fetch('https://integrate.api.nvidia.com/v1/models', { signal: AbortSignal.timeout(10_000) })).json(); ids = (j.data || []).map((m) => String(m.id)); }
     catch { throw h.httpErr(504, 'Could not get the model list from NVIDIA'); }
-    h.send(res, 200, ids.filter((i) => !/embed|retriever|guard|safety|translate|pii|starcoder|reward|parse|ocr/i.test(i)).sort());
+    h.send(res, 200, ids.filter((i) => !/embed|retriever|guard|safety|translate|pii|starcoder|reward|parse|ocr/i.test(i) && !BLOCKED_MODEL.test(i)).sort());
     return true;
   });
   h.cloudKeyAvailable = () => !!globalThis.__gpExternalSecrets?.get('nvidia_api_key');
