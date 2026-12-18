@@ -66,4 +66,8 @@ export async function python(code: string, input: string, vars: Record<string, s
   if (r.error) throw new Error(r.error);
   return { output: r.output ?? '', vars: r.vars || {} };
 }
+export type CatalogEntry = { id: string; name: string; about: string; kind: 'npm' | 'pip'; package: string; size: string; builtin: boolean; installed: boolean; enabled: boolean; installing: boolean };
+export const mcpCatalog = () => call<CatalogEntry[]>('/mcp-catalog');
+export const mcpInstall = (id: string) => call(`/mcp-catalog/${encodeURIComponent(id)}/install`, { method: 'POST' });
+export const mcpEnable = (id: string, on: boolean) => call(`/mcp-catalog/${encodeURIComponent(id)}/enable`, { method: 'POST', body: JSON.stringify({ on }) });
 export const runs = () => call<RunRecord[]>('/runs');

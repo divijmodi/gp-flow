@@ -3,10 +3,13 @@ import * as rn from './lib/runner';
 import * as inbox from './lib/inbox';
 import * as ol from './lib/ollama';
 import * as envs from './lib/envs';
+import { McpMarket } from './McpMarket';
+import type { Approval } from './lib/run';
 
-type Props = { flowId: string; flowName: string; getDoc: () => unknown; onSent?: () => void; onClose: () => void; approvals: rn.RunnerApproval[]; refresh: () => void };
+type Props = { flowId: string; flowName: string; getDoc: () => unknown; onSent?: () => void; onClose: () => void; approve: (a: Approval) => Promise<boolean>; approvals: rn.RunnerApproval[]; refresh: () => void };
 
-export function RunnerPanel({ flowId, flowName, getDoc, onSent, onClose, approvals, refresh }: Props) {
+export function RunnerPanel({ flowId, flowName, getDoc, onSent, onClose, approvals, refresh, approve }: Props) {
+  const [showMarket, setShowMarket] = useState(false);
   const [state, setState] = useState<'checking' | 'down' | 'unpaired' | 'ready'>('checking');
   const [msg, setMsg] = useState('');
   const [code, setCode] = useState('');
@@ -74,6 +77,8 @@ export function RunnerPanel({ flowId, flowName, getDoc, onSent, onClose, approva
             <ul className="af-secrets">{runs.slice(0, 8).map((r, i) => (
               <li key={i} title={(r.errors || []).join('\n') || r.output}><span className={'af-run-dot ' + (r.status === 'ok' ? 'ok' : 'error')} /> {r.flow}
                 <span className="af-hint">{r.why} · {new Date(r.at).toLocaleString()}</span></li>))}</ul></>}
+          <h3>MCP servers</h3>
+          {showMarket ? <McpMarket approve={approve} /> : <button onClick={() => setShowMarket(true)}>Show the MCP server catalog</button>}
           <button onClick={() => { rn.unpair(); setState('unpaired'); }}>Forget pairing</button>
         </>
       )}

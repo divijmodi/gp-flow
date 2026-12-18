@@ -465,7 +465,7 @@ function Editor() {
               running?.abort(); g.signOut(); forgetGoogleTokens(); setSignedIn(false); vault.lock();
             }} />
           ) : showRunner ? (
-            <RunnerPanel flowId={flowId} flowName={name} getDoc={doc} onSent={() => versions.save(flowId, doc() as any, 'Sent to the runner')} onClose={() => setShowRunner(false)}
+            <RunnerPanel approve={approve} flowId={flowId} flowName={name} getDoc={doc} onSent={() => versions.save(flowId, doc() as any, 'Sent to the runner')} onClose={() => setShowRunner(false)}
               approvals={runnerApprovals} refresh={pollApprovals} />
           ) : showVault ? (
             <VaultPanel signedIn={signedIn} approve={approve} onClose={() => setShowVault(false)} />
@@ -627,7 +627,7 @@ const FIELD_LABELS: Record<string, string> = {
   prefix: 'Variable name prefix (optional)',
   items: 'Items (a JSON list, or one item per line)', max: 'Most items', onError: 'If an item fails (stop/continue)',
   mode: 'Combine as (text / json / first)', seconds: 'Seconds to wait (max 3600)', code: 'JavaScript', timeout: 'Time limit (seconds)', allowNetwork: 'Allow network (yes/no; asks you first)', flow: 'Flow on the runner (name or id)',
-  server: 'Server (runner:files, runner:memory, runner:thinking, or an https://…/mcp address)', tool: 'Tool', args: 'Arguments (JSON)',
+  server: 'Server (runner:<name> from ⚙ Runner → MCP servers, or an https://…/mcp address)', tool: 'Tool', args: 'Arguments (JSON)',
   google: 'Include Google Tasks and Calendar (yes/no)', image: 'Image (URL, {{input}}, or choose a file below)', city: 'City (empty: {{vars.city}} from the variable set)', weather: 'Include weather (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };

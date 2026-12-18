@@ -1,8 +1,0 @@
-[
-  { "id": "files", "name": "Files (only E:\\GPFlow-files)", "package": "@modelcontextprotocol/server-filesystem", "args": ["{DRIVE}\\GPFlow-files"],
-    "about": "Read, list, search and write files, limited to the GPFlow-files folder on the drive." },
-  { "id": "memory", "name": "Memory (knowledge graph)", "package": "@modelcontextprotocol/server-memory", "env": { "MEMORY_FILE_PATH": "{DATA}\\mcp-memory.jsonl" },
-    "about": "Remembers people, facts and relations across chats, in runner/data on the drive." },
-  { "id": "thinking", "name": "Sequential thinking", "package": "@modelcontextprotocol/server-sequential-thinking",
-    "about": "Lets an agent think step by step and revise its plan." }
-]

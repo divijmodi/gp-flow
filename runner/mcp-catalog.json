@@ -1,0 +1,16 @@
+[
+  { "id": "files", "name": "Files", "kind": "npm", "package": "@modelcontextprotocol/server-filesystem", "builtin": true, "args": ["{DRIVE}\\GPFlow-files"],
+    "about": "Read, list, search and write files, only inside the GPFlow-files folder on the drive.", "size": "included" },
+  { "id": "memory", "name": "Memory (knowledge graph)", "kind": "npm", "package": "@modelcontextprotocol/server-memory", "builtin": true, "env": { "MEMORY_FILE_PATH": "{DATA}\\mcp-memory.jsonl" },
+    "about": "Remembers people, facts and relations across chats, in runner/data on the drive.", "size": "included" },
+  { "id": "thinking", "name": "Sequential thinking", "kind": "npm", "package": "@modelcontextprotocol/server-sequential-thinking", "builtin": true,
+    "about": "Lets an agent think step by step and revise its plan.", "size": "included" },
+  { "id": "time", "name": "Time", "kind": "pip", "package": "mcp-server-time", "module": "mcp_server_time",
+    "about": "Current time in any time zone and time-zone conversion.", "size": "about 65 MB with its Python libraries (shared with the other Python servers); installing takes several minutes on the drive" },
+  { "id": "fetch", "name": "Fetch web pages", "kind": "pip", "package": "mcp-server-fetch", "module": "mcp_server_fetch",
+    "about": "Fetches a web page and returns it as readable text (it follows the site's robots.txt). Read-only.", "size": "about 65 MB of Python libraries if none is installed yet, a few MB more otherwise" },
+  { "id": "git", "name": "Git", "kind": "pip", "package": "mcp-server-git", "module": "mcp_server_git", "args": ["--repository", "{DRIVE}\\GPFlow-files"],
+    "about": "Read history, diffs and status of the git repository in GPFlow-files (needs git installed on the laptop). Commit tools change things and ask first.", "size": "about 65 MB of Python libraries if none is installed yet, a few MB more otherwise" },
+  { "id": "everything", "name": "Everything (test server)", "kind": "npm", "package": "@modelcontextprotocol/server-everything",
+    "about": "The official demo server with sample tools, for testing MCP flows.", "size": "about 0.4 MB plus a few small packages" }
+]

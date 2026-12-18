@@ -211,11 +211,14 @@ Keep it in that app's own secret storage.
 Anything a flow wants to send, delete or invite waits for approval, in GP Flow (⚙ Runner) or by voice.
 The app and the runner keep their Inbox copies in sync every 30 seconds while the Inbox is open.
 
-### MCP Tool node and starter pack
+### MCP Tool node and MCP servers
 The **MCP tool** node calls a tool on an MCP server. The background runner ships three official,
-open-source servers, run from `node_modules` (nothing is downloaded at run time):
-`runner:files` (read, list, search and write files, **only inside `E:\GPFlow-files`**),
-`runner:memory` (a knowledge graph kept in `runner/data`) and `runner:thinking` (step-by-step reasoning).
+open-source servers, run from `node_modules`: `runner:files` (read, list, search and write files, **only
+inside `E:\GPFlow-files`**), `runner:memory` (a knowledge graph kept in `runner/data`) and
+`runner:thinking` (step-by-step reasoning). **⚙ Runner → MCP servers** lists more official servers:
+Time, Fetch web pages and Git (Python, installed with the drive's Python into `runner/data/mcp-python`,
+about 65 MB the first time; it took 8 minutes on this drive) and Everything (a test server). Install asks
+you first and shows the package, source and size. Each server can be turned on or off.
 The node's panel lists their tools; click one to fill in the tool name and example arguments (JSON;
 `{{input}}` works inside strings). Tools marked read-only run straight away; anything else asks you first.
 A remote server works too: put its `https://…/mcp` address as the server (it must allow this site).
