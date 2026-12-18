@@ -313,6 +313,16 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       Object.assign(vars, r.vars);
       return { output: r.output };
     }
+    case 'python': {
+      const py = (globalThis as any).__gpPython;
+      if (!py) throw new Error('Python runs on the background runner: start it and pair it in ⚙ Runner');
+      const net = /^y/i.test(cfg.allowNetwork || 'no');
+      if (net && !(await ctx.approve({ title: 'Let this Python code use the network?', detail: (cfg.code || '').slice(0, 1200), danger: true })))
+        throw new Error('Not approved');
+      const r = await py(cfg.code || 'result = input', input, vars, { timeout: cfg.timeout, allowNetwork: net });
+      Object.assign(vars, r.vars);
+      return { output: r.output };
+    }
     case 'subflow': {
       const sub = (globalThis as any).__gpSubflow;
       if (!sub) throw new Error('Sub-flows run flows stored on the background runner: pair it in ⚙ Runner');

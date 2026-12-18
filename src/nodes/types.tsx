@@ -25,6 +25,7 @@ const BASE_KINDS = {
   merge: { title: 'Merge', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { mode: 'text' } },
   wait: { title: 'Wait', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { seconds: '5' } },
   code: { title: 'Code (JavaScript)', group: 'Tool', color: '#1565c0', inputs: true, defaults: { code: '// input (text), json (parsed input), vars\nreturn input.toUpperCase();', timeout: '5' } },
+  python: { title: 'Python (on the runner)', group: 'Tool', color: '#1565c0', inputs: true, defaults: { code: '# input (text), json_input (parsed), vars (dict)\nresult = input.upper()', timeout: '10', allowNetwork: 'no' } },
   subflow: { title: 'Run another flow', group: 'Tool', color: '#1565c0', inputs: true, defaults: { flow: '', input: '{{input}}' } },
   ifElse: { title: 'If / else', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { condition: 'not empty' } },
   set: { title: 'Set', group: 'Logic', color: '#ef6c00', inputs: true, defaults: { key: '', value: '' } },

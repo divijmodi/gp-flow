@@ -124,6 +124,24 @@ async function runStored(flow, input = '', startIds, why = 'manual') {
   } finally { clearTimeout(timer); running.delete(flow.id); runningAc.delete(flow.id); }
 }
 
+// Python Code node: the drive's portable Python, one subprocess per run, isolated mode (-I), a scratch
+// folder as the working directory, a small environment, network off unless the node allows it, and a time limit.
+const PY_RUNNER = fileURLToPath(new URL('./python-runner.py', import.meta.url));
+const PY_SCRATCH = join(DATA_DIR, 'python-scratch');
+globalThis.__gpPython = (code, input, vars, opts = {}) => new Promise((resolve, reject) => {
+  mkdirSync(PY_SCRATCH, { recursive: true });
+  const timeout = Math.min(Math.max(Number(opts.timeout) || 10, 1), 120) * 1000;
+  const env = { SYSTEMROOT: process.env.SYSTEMROOT || '', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1', TEMP: PY_SCRATCH, TMP: PY_SCRATCH };
+  const child = execFile(PYTHON, ['-I', PY_RUNNER], { cwd: PY_SCRATCH, env, timeout, maxBuffer: 5e6, windowsHide: true }, (err, stdout) => {
+    if (err && err.killed) return reject(new Error(`Python took longer than ${timeout / 1000}s and was stopped`));
+    let j; try { j = JSON.parse(String(stdout).trim().split('\n').pop() || '{}'); } catch { j = {}; }
+    if (j.error) return reject(new Error(j.error));
+    if (j.output === undefined) return reject(new Error(err ? `Python failed: ${String(err.message).split('\n')[0]}` : 'Python gave no result'));
+    resolve({ output: j.output, vars: j.vars || {} });
+  });
+  child.stdin.end(JSON.stringify({ code, input, vars, allow_network: !!opts.allowNetwork }));
+});
+
 // "Run another flow" node on the runner: runs a stored flow by name or id and returns its output.
 // A flow can't start itself again while it runs, so loops between flows stop with a clear error.
 globalThis.__gpSubflow = async (nameOrId, input) => {
@@ -252,6 +270,12 @@ const server = http.createServer(async (req, res) => {
       if (!node) throw httpErr(404, 'That flow has no Webhook trigger with this id');
       const body = (await readRaw(req, 1e6)).toString('utf8');
       return send(res, 200, await runStored(flow, body, [node.id], 'webhook'));
+    }
+    if (p === '/python' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (typeof b.code !== 'string' || b.code.length > 100_000) throw httpErr(400, 'code is required');
+      try { return send(res, 200, await globalThis.__gpPython(b.code, String(b.input ?? ''), b.vars || {}, { timeout: b.timeout, allowNetwork: b.allowNetwork })); }
+      catch (e) { return send(res, 200, { error: redact(e.message) }); }
     }
     if (p === '/inbox' && req.method === 'GET') return send(res, 200, readJson(INBOX, []));
     if (p === '/inbox' && req.method === 'PUT') { const b = await readBody(req); return send(res, 200, { count: mergeInbox(b.items).length }); }

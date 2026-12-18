@@ -61,4 +61,9 @@ export const mcpCall = (id: string, tool: string, args: unknown) => call<{ text:
 export const status = () => call<{ paused: boolean; running: string[]; approvals: number; flows: number }>('/status');
 export const panic = () => call('/panic', { method: 'POST' });
 export const resume = () => call('/resume', { method: 'POST' });
+export async function python(code: string, input: string, vars: Record<string, string>, opts: { timeout?: string; allowNetwork?: boolean }) {
+  const r = await call<{ output?: string; vars?: Record<string, string>; error?: string }>('/python', { method: 'POST', body: JSON.stringify({ code, input, vars, ...opts }) });
+  if (r.error) throw new Error(r.error);
+  return { output: r.output ?? '', vars: r.vars || {} };
+}
 export const runs = () => call<RunRecord[]>('/runs');

@@ -617,6 +617,7 @@ const NODE_HINTS: Record<string, string> = {
   merge: 'Waits for every connected branch that ran, then combines their outputs.',
   catch: 'Runs only when a node in this flow fails. {{input}} and {{vars.error}} describe what went wrong; {{vars.failed_node}} names the node.',
   code: 'Runs in a sandbox with no network or storage and a time limit. Return a value; you may set vars.name = "…".',
+  python: 'Runs with the drive\'s Python on the background runner (pair it in ⚙ Runner). Set result = … (or print). input, json_input and vars are there; network is off unless you allow it.',
   subflow: 'Runs a flow stored on the background runner and gives back its output (pair the runner first).',
   webhook: 'On the runner: POST to http://127.0.0.1:8800/hook/<flow id>/<this node id> with the pairing token. The body becomes {{input}}; the reply is the flow output. In the editor, ▶ Run treats it like a manual trigger.',
 };
@@ -625,7 +626,7 @@ const FIELD_LABELS: Record<string, string> = {
   ...RAG_LABELS,
   prefix: 'Variable name prefix (optional)',
   items: 'Items (a JSON list, or one item per line)', max: 'Most items', onError: 'If an item fails (stop/continue)',
-  mode: 'Combine as (text / json / first)', seconds: 'Seconds to wait (max 3600)', code: 'JavaScript', timeout: 'Time limit (seconds)', flow: 'Flow on the runner (name or id)',
+  mode: 'Combine as (text / json / first)', seconds: 'Seconds to wait (max 3600)', code: 'JavaScript', timeout: 'Time limit (seconds)', allowNetwork: 'Allow network (yes/no; asks you first)', flow: 'Flow on the runner (name or id)',
   server: 'Server (runner:files, runner:memory, runner:thinking, or an https://…/mcp address)', tool: 'Tool', args: 'Arguments (JSON)',
   google: 'Include Google Tasks and Calendar (yes/no)', image: 'Image (URL, {{input}}, or choose a file below)', city: 'City (empty: {{vars.city}} from the variable set)', weather: 'Include weather (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',

@@ -59,6 +59,10 @@ look like passwords or tokens are refused, because those belong in the Vault.
 - **Error handler**: a trigger that runs only when a node fails (`{{vars.error}}`, `{{vars.failed_node}}`).
 - **Code (JavaScript)**: runs in a sandbox with no network or storage and a time limit (a Web Worker in the
   browser, a separate context on the runner). Use `input`, `json`, `vars`; return the output.
+- **Python (on the runner)**: runs with the drive's portable Python, one isolated process per run, a time
+  limit (up to 2 minutes) and a scratch folder in `runner/data`. Set `result = …` (or print); `input`,
+  `json_input` and `vars` are there. Network is off unless you set `allowNetwork: yes`, which asks you first.
+  The network block is a guard against accidents, not a security sandbox: only run code you trust.
 - **Run another flow**: runs a flow stored on the runner by name and returns its output.
 - **Webhook** trigger (runner only): `POST http://127.0.0.1:8800/hook/<flow id>/<node id>` with the pairing
   token; the body is the input and the reply is the flow's output. Only this computer can call it.

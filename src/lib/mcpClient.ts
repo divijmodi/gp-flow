@@ -38,6 +38,12 @@ export const api: McpApi = {
 const g = globalThis as any;
 if (!g.__gpMcp) g.__gpMcp = api;
 
+// Python Code node in the browser: sent to the paired runner, which runs it with the drive's Python.
+if (!g.__gpPython) g.__gpPython = (code: string, input: string, vars: Record<string, string>, opts: any) => {
+  if (!rn.isPaired()) throw new Error('Python runs on the background runner: start it and pair it in ⚙ Runner');
+  return rn.python(code, input, vars, opts);
+};
+
 // "Run another flow" in the browser: runs a flow stored on the paired background runner.
 if (!g.__gpSubflow) g.__gpSubflow = async (nameOrId: string, input: string) => {
   const flows = await rn.listFlows();
