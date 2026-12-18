@@ -114,6 +114,12 @@ runner are on your laptop, so AI features work only on the laptop (or over your 
 - **👤 People**: notes about people (birthday, kids' names, what they like). Names found in your Inbox are
   suggested. The AI Agent can look someone up with the `recall_person` tool.
 - **🔥 Habits**: daily check-ins with streaks and the last 14 days. On Telegram: `/habit <name>`, `/habits`.
+- **⏰ Reminders**: at a time (once or every day), or **when you're at a place**: they fire when you pick
+  that variable set (Home, Office…) or open GP Flow with it already picked. A reminder can be tied to one
+  laptop: name it in the same screen. They pop up while GP Flow is open.
+- **📚 Study**: pick a knowledge base and the local AI writes flashcards or a short multiple-choice quiz
+  from it. Flashcards use spaced repetition: ones you know come back after 1, 3, 7, 14 and 30 days.
+  On this laptop it takes about a minute per few cards.
 - **🗓 Weekly review**: the last 7 days (captured, finished, ideas, overdue, habits) and the next 7, plus a
   short AI-written review.
 - **🔎 Search**: one box over the Inbox, people, habits, runner flows and every knowledge base.

@@ -187,3 +187,6 @@ h3 { margin: 0 0 4px; font-size: 13px; }
 .af-vision-preview { max-width: 100%; max-height: 160px; border-radius: 10px; border: 1px solid var(--border); object-fit: contain; }
 .af-loading { padding: 16px; }
 .af-market { display: flex; flex-direction: column; gap: 8px; } .af-market-row { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 8px; } .af-market-row code { font-size: 11px; }
+.as-flash { max-width: 560px; align-items: flex-start; } .as-flash-q { font-size: 17px; } .as-flash-a { font-size: 15px; background: var(--surface); border-radius: 10px; padding: 8px 10px; }
+.as-opt { text-align: left; border-radius: 10px; } .as-opt.right { background: #e8f5e9; border-color: #2e7d32; color: #1b5e20; } .as-opt.wrong { background: var(--red-soft); border-color: var(--red); }
+:root[data-theme="dark"] .as-opt.right { background: #1f3a24; color: #a5d6a7; }

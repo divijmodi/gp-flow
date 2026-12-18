@@ -6,8 +6,11 @@ import * as rn from './lib/runner';
 import * as rag from './lib/rag';
 import { chat, chatJson } from './lib/ollama';
 import type { InboxItem } from './lib/inbox';
+import * as study from './lib/study';
+import * as reminders from './lib/reminders';
+import * as envs from './lib/envs';
 
-type Tab = 'ideas' | 'people' | 'habits' | 'week' | 'search';
+type Tab = 'ideas' | 'people' | 'habits' | 'reminders' | 'study' | 'week' | 'search';
 type Props = { models: string[] };
 const pickModel = (models: string[]) => localStorage.getItem('rioflow.inboxModel') || models.find((m) => /qwen2\.5:3b/.test(m)) || models[0] || '';
 
@@ -15,15 +18,17 @@ export function AssistantView({ models }: Props) {
   const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('gpflow.assistantTab') as Tab) || 'ideas');
   useEffect(() => { localStorage.setItem('gpflow.assistantTab', tab); }, [tab]);
   const [, bump] = useState(0);
-  useEffect(() => { const f = () => bump((n) => n + 1); const a = inbox.onInboxChange(f), b = people.onPeople(f), c = habits.onHabits(f); return () => { a(); b(); c(); }; }, []);
+  useEffect(() => { const f = () => bump((n) => n + 1); const a = inbox.onInboxChange(f), b = people.onPeople(f), c = habits.onHabits(f), d = reminders.onReminders(f); return () => { a(); b(); c(); d(); }; }, []);
   const model = pickModel(models);
-  const TABS: [Tab, string][] = [['ideas', '💡 Ideas'], ['people', '👤 People'], ['habits', '🔥 Habits'], ['week', '🗓 Weekly review'], ['search', '🔎 Search']];
+  const TABS: [Tab, string][] = [['ideas', '💡 Ideas'], ['people', '👤 People'], ['habits', '🔥 Habits'], ['reminders', '⏰ Reminders'], ['study', '📚 Study'], ['week', '🗓 Weekly review'], ['search', '🔎 Search']];
   return (
     <div className="ib-page">
       <nav className="ib-filters" aria-label="Assistant sections">{TABS.map(([k, l]) => <button key={k} className={'ib-chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}</nav>
       {tab === 'ideas' && <Ideas model={model} />}
       {tab === 'people' && <People />}
       {tab === 'habits' && <Habits />}
+      {tab === 'reminders' && <Reminders />}
+      {tab === 'study' && <Study model={model} />}
       {tab === 'week' && <Week model={model} />}
       {tab === 'search' && <Search />}
     </div>
@@ -248,6 +253,102 @@ function Search() {
       {hits && !hits.length && <p className="af-hint">Nothing found.</p>}
       <div className="ib-list">{(hits || []).map((h, n) => (
         <div key={n} className="ib-row"><div className="ib-main"><span className="af-hint">{h.where}</span><b>{h.title}</b>{h.text && h.text !== h.title && <span className="ib-text">{h.text.slice(0, 240)}</span>}</div></div>))}</div>
+    </>
+  );
+}
+
+// ---------------- Smart reminders ----------------
+function Reminders() {
+  const [text, setText] = useState(''); const [trigger, setTrigger] = useState<'time' | 'arrive'>('time');
+  const [at, setAt] = useState('09:00'); const [date, setDate] = useState(''); const [env, setEnv] = useState(''); const [onlyHere, setOnlyHere] = useState(false);
+  const [device, setDevice] = useState(reminders.deviceName());
+  const sets = envs.list(); const list = reminders.all();
+  const add = () => {
+    if (!text.trim() || (trigger === 'arrive' && !env)) return;
+    reminders.add({ text: text.trim(), trigger, at: trigger === 'time' ? at : undefined, date: trigger === 'time' && date ? date : undefined, env: env || undefined, device: onlyHere && device ? device : undefined });
+    setText('');
+  };
+  return (
+    <>
+      <h1>Reminders <span className="af-hint">at a time, or when you’re at a place (the variable set you pick in the Flows toolbar)</span></h1>
+      <div className="as-card as-edit">
+        <label>Remind me to…<input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. print the tax form" /></label>
+        <div className="ib-capture-row">
+          <label className="af-check"><input type="radio" checked={trigger === 'time'} onChange={() => setTrigger('time')} /> At a time</label>
+          <label className="af-check"><input type="radio" checked={trigger === 'arrive'} onChange={() => setTrigger('arrive')} /> When I’m at…</label>
+        </div>
+        {trigger === 'time' && <div className="ib-capture-row">
+          <input type="time" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Time" />
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date (empty: every day)" />
+          <span className="af-hint">{date ? 'once' : 'every day'}</span></div>}
+        <label>{trigger === 'arrive' ? 'Place' : 'Only while at (optional)'}
+          <select value={env} onChange={(e) => setEnv(e.target.value)}><option value="">{trigger === 'arrive' ? 'Choose a place…' : 'Anywhere'}</option>
+            {sets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        <label className="af-check"><input type="checkbox" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} /> Only on this laptop
+          <input value={device} placeholder="name this laptop" onChange={(e) => { setDevice(e.target.value); reminders.setDeviceName(e.target.value); }} aria-label="This laptop's name" /></label>
+        <div className="ib-actions"><button className="af-primary" onClick={add} disabled={!text.trim() || (trigger === 'arrive' && !env)}>Add reminder</button></div>
+        <p className="af-hint">Reminders pop up while GP Flow is open (with a desktop notification if allowed). “When I’m at” fires when you pick that variable set, or open GP Flow with it already picked.</p>
+      </div>
+      {!list.length && <p className="af-hint">No reminders yet.</p>}
+      <div className="ib-list">{list.map((r) => (
+        <div key={r.id} className={'ib-row' + (r.done ? ' closed' : '')}>
+          <div className="ib-main"><b>{r.text}</b><span className="af-hint">{reminders.describe(r)}{r.done ? ' · done' : ''}</span></div>
+          <div className="ib-actions">{r.done && <button onClick={() => reminders.update(r.id, { done: false, lastFired: undefined })}>Again</button>}
+            <button onClick={() => reminders.remove(r.id)}>✕</button></div>
+        </div>))}</div>
+    </>
+  );
+}
+
+// ---------------- Study mode ----------------
+function Study({ model }: { model: string }) {
+  const [kbs, setKbs] = useState<string[] | null>(null); const [kb, setKb] = useState('');
+  const [busy, setBusy] = useState(''); const [msg, setMsg] = useState('');
+  const [flip, setFlip] = useState(false); const [quiz, setQuiz] = useState<study.Quiz[] | null>(null); const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [, bump] = useState(0);
+  useEffect(() => { rag.listKbs().then((l) => { setKbs(l.map((k) => k.name)); if (l[0]) setKb((k) => k || l[0].name); }, (e) => setMsg(String(e?.message || e))); }, []);
+  if (!kbs) return <p className="af-hint">Loading knowledge bases…</p>;
+  if (!kbs.length) return <><h1>Study</h1><p className="af-hint">Add notes or documents in the Knowledge tab first; then study them here with flashcards and quizzes.</p></>;
+  const due = kb ? study.dueCards(kb) : []; const total = kb ? study.cards(kb).length : 0; const card = due[0];
+  const go = async (what: 'cards' | 'quiz') => {
+    if (!model) return setMsg('The local AI is needed to make cards and quizzes.');
+    setBusy(what); setMsg(what === 'cards' ? 'Writing flashcards with the local AI… (about a minute per 3 cards on this laptop)' : 'Writing quiz questions… (about a minute each on this laptop)');
+    try {
+      if (what === 'cards') { const n = await study.makeCards(kb, model, 6); setMsg(`${n} new flashcards.`); }
+      else { setQuiz(await study.makeQuiz(kb, model, 3)); setAnswers({}); setMsg(''); }
+    } catch (e: any) { setMsg(String(e?.message || e).split('\n')[0]); } finally { setBusy(''); bump((n) => n + 1); }
+  };
+  const score = quiz ? quiz.filter((q, i) => answers[i] === q.answer).length : 0;
+  return (
+    <>
+      <h1>Study <span className="af-hint">flashcards and quizzes made from a knowledge base</span></h1>
+      <div className="ib-capture-row">
+        <select className="af-env" value={kb} onChange={(e) => { setKb(e.target.value); setQuiz(null); setFlip(false); }} aria-label="Knowledge base">{kbs.map((k) => <option key={k}>{k}</option>)}</select>
+        <span className="af-hint">{total} cards · {due.length} to review today</span><span className="af-spacer" />
+        <button disabled={!!busy} onClick={() => go('cards')}>{busy === 'cards' ? 'Writing…' : '✨ Make 6 flashcards'}</button>
+        <button disabled={!!busy} onClick={() => go('quiz')}>{busy === 'quiz' ? 'Writing…' : '✨ Quick quiz (3)'}</button>
+      </div>
+      {msg && <p className="af-status">{msg}</p>}
+      {!quiz && (card ? (
+        <div className="as-card as-flash">
+          <span className="af-hint">Box {card.box} · from {card.source}</span>
+          <b className="as-flash-q">{card.q}</b>
+          {flip ? <><p className="as-flash-a">{card.a}</p>
+            <div className="ib-actions"><button onClick={() => { study.grade(kb, card.id, false); setFlip(false); bump((n) => n + 1); }}>✗ Didn’t know</button>
+              <button className="af-primary" onClick={() => { study.grade(kb, card.id, true); setFlip(false); bump((n) => n + 1); }}>✓ Knew it</button>
+              <button onClick={() => { study.removeCard(kb, card.id); setFlip(false); bump((n) => n + 1); }}>Delete card</button></div></>
+            : <button className="af-primary" onClick={() => setFlip(true)}>Show answer</button>}
+        </div>) : <p className="af-hint">{total ? 'All caught up for today. Cards you knew come back in 1, 3, 7, 14 and 30 days.' : 'No cards yet: press “Make 6 flashcards”.'}</p>)}
+      {quiz && (
+        <div className="as-cards">{quiz.map((q, i) => (
+          <div key={i} className="as-card"><b>{i + 1}. {q.q}</b>
+            {q.options.map((o, j) => (
+              <button key={j} className={'as-opt' + (answers[i] === undefined ? '' : j === q.answer ? ' right' : answers[i] === j ? ' wrong' : '')}
+                disabled={answers[i] !== undefined} onClick={() => setAnswers((a) => ({ ...a, [i]: j }))}>{o}</button>))}
+            {answers[i] !== undefined && <span className="af-hint">{q.why} (from {q.source})</span>}
+          </div>))}
+          {Object.keys(answers).length === quiz.length && <div className="as-card"><b>Score: {score} / {quiz.length}</b><button onClick={() => setQuiz(null)}>Back to flashcards</button></div>}
+        </div>)}
     </>
   );
 }

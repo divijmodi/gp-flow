@@ -18,6 +18,7 @@ import { getTheme, setTheme, type Theme } from './lib/theme';
 import * as history from './lib/history';
 import * as versions from './lib/versions';
 import * as envs from './lib/envs';
+import * as reminders from './lib/reminders';
 import { RAG_HINTS, RAG_LABELS, RagFilePicker, isRagKind } from './nodes/ragNodes';
 import { forgetGoogleTokens } from './lib/google/auth';
 import { TELEGRAM_HINTS, isTelegramKind } from './nodes/telegramNodes';
@@ -98,6 +99,13 @@ function Editor() {
     } catch { /* runner off: no badge */ setRunnerApprovals([]); }
   }, []);
   useEffect(() => { pollApprovals(); const t = setInterval(pollApprovals, 5000); return () => clearInterval(t); }, [pollApprovals]);
+  // Smart reminders: time ones are checked every 30 s; "when I'm at" ones fire when that variable set is active.
+  const fireReminders = (list: reminders.Reminder[]) => list.forEach((r) => { reminders.fired(r); toast(`⏰ ${r.text}`); });
+  useEffect(() => {
+    const id = envs.activeId(); if (id) fireReminders(reminders.arriving(id));
+    const tick = () => fireReminders(reminders.dueNow());
+    tick(); const t = setInterval(tick, 30_000); return () => clearInterval(t);
+  }, []);
   // Backup reminder: if Drive is set up and nothing has been saved there for 7 days, say so once per day.
   useEffect(() => {
     if (!g.hasClientId()) return;
@@ -346,7 +354,7 @@ function Editor() {
         <button className={stepMode ? 'on' : ''} onClick={() => setStepMode((v) => !v)} title="Debugger: pause before each node">⏯ Step</button>
         <select className="af-env" value={envId} aria-label="Variable set" title="Variable set: its values are {{vars.name}} in every flow"
           onChange={(e) => { if (e.target.value === '__edit') { setEnvText(Object.fromEntries(envs.list().map((x) => [x.id, envs.format(x.vars)]))); setShowEnvs(true); setView('flows'); return; }
-            envs.setActive(e.target.value); setEnvId(e.target.value); rn.isPaired() && rn.saveSettings({ envVars: envs.activeVars() } as any).catch(() => {}); }}>
+            envs.setActive(e.target.value); setEnvId(e.target.value); fireReminders(reminders.arriving(e.target.value)); rn.isPaired() && rn.saveSettings({ envVars: envs.activeVars() } as any).catch(() => {}); }}>
           <option value="">No variable set</option>
           {envs.list().map((x) => <option key={x.id} value={x.id}>Vars: {x.name}</option>)}
           <option value="__edit">Edit variable sets…</option>
