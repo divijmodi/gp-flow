@@ -30,6 +30,12 @@ Open-Meteo: free, no key, no account. Only the city name and its coordinates are
 variable set to make it the default. **Today overview** and the **Morning briefing** template then include
 the weather too. Each city is looked up at most once every 15 minutes.
 
+### Describe image
+The **Describe image** node asks a local vision model about a picture: choose a file in its panel (under
+4 MB, saved in the flow), give an image URL, or pass one in as `{{input}}`. No vision model ships with the
+drive; to add one, run `ollama pull moondream` (about 1.7 GB) with the drive's engine. Live webcam
+detection belongs to the GP voice app.
+
 ### Variable sets (Home, Office, …)
 Pick a set in the Flows toolbar (*Vars: Home*). Its values are `{{vars.name}}` in every flow, and on the
 runner once you send a flow there. *Edit variable sets…* takes one `name = value` per line; names that

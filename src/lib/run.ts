@@ -1,7 +1,7 @@
 // In-browser flow runner (Phase 2). Runs nodes in dependency order from trigger nodes.
 import type { Edge } from '@xyflow/react';
 import type { AFNode } from '../nodes/types';
-import { chat, chatTurn, type AgentMsg } from './ollama';
+import { chat, chatTurn, describeImages, type AgentMsg } from './ollama';
 import { TOOLS } from './tools';
 import * as vault from './vault';
 import * as inboxStore from './inbox';
@@ -331,6 +331,22 @@ async function runNode(node: AFNode, cfg: Record<string, string>, input: string,
       const prefix = (cfg.prefix || '').replace(/[^\w-]/g, '');
       for (const [k, v] of Object.entries(obj)) if (/^[\w-]{1,40}$/.test(k)) vars[prefix + k] = typeof v === 'string' ? v : JSON.stringify(v);
       return { output: JSON.stringify(obj, null, 2) };
+    }
+    case 'vision': {
+      // Image: a data: URL (from the file picker), an http(s) URL, or {{input}} holding either.
+      const src = (cfg.image?.startsWith('data:') ? cfg.image : T(cfg.image || '{{input}}')).trim();
+      let b64: string;
+      if (src.startsWith('data:image/')) b64 = src.slice(src.indexOf(',') + 1);
+      else if (/^https?:\/\//i.test(src)) {
+        const res = await fetch(src, { signal: ctx.signal });
+        if (!res.ok) throw new Error(`Could not download the image (HTTP ${res.status})`);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.length > 8e6) throw new Error('Image is larger than 8 MB');
+        let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        b64 = btoa(bin);
+      } else throw new Error('Pick an image file in the panel, or give an image URL (http… or data:image/…)');
+      const text = await describeImages(cfg.model || 'moondream', T(cfg.prompt || 'Describe this image.'), [b64], ctx.signal);
+      return { output: text };
     }
     case 'weather': {
       const w = await (await import('./weather')).getWeather(T(cfg.city || '{{vars.city}}'), ctx.signal);

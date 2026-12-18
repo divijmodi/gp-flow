@@ -13,6 +13,7 @@ const BASE_KINDS = {
   webhook: { title: 'Webhook', group: 'Trigger', color: '#2e7d32', inputs: false, defaults: { input: '' } },
   catch: { title: 'Error handler', group: 'Trigger', color: '#b71c1c', inputs: false, defaults: {} as Record<string, string> },
   chat: { title: 'Chat (Ollama)', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: '', prompt: '{{input}}' } },
+  vision: { title: 'Describe image', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: 'moondream', image: '{{input}}', prompt: 'Describe this image in a few sentences. Mention any text you can read.' } },
   agent: { title: 'AI Agent', group: 'AI', color: '#6a1b9a', inputs: true, defaults: { model: '', system: 'You are GP, a helpful personal assistant. Use tools when they help. Answer briefly.', prompt: '{{input}}', tools: 'calculator, current_time, get_weather, http_get, get_variable, list_variables, search_knowledge', maxSteps: '6' } },
   httpRequest: { title: 'HTTP request', group: 'Tool', color: '#1565c0', inputs: true, defaults: { method: 'GET', url: '', headers: '', body: '' } },
   mcpTool: { title: 'MCP tool', group: 'Tool', color: '#5e35b1', inputs: true, defaults: { server: 'runner:files', tool: '', args: '{}' } },

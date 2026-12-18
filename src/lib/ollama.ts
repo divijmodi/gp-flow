@@ -106,3 +106,20 @@ export async function chatJson<T = any>(model: string, messages: ChatMsg[], sche
   const j = await r.json();
   return JSON.parse(j.message?.content || '{}');
 }
+
+/** Vision models Ollama can run (installed ones are detected by name). */
+export const VISION_HINT = /llava|moondream|bakllava|minicpm-v|llama3\.2-vision|qwen2\.5vl|qwen2-vl|gemma3|granite3\.2-vision/i;
+
+/** Ask a local vision model about images (base64, no data: prefix). */
+export async function describeImages(model: string, prompt: string, images: string[], signal?: AbortSignal): Promise<string> {
+  let r: Response;
+  try { r = await post({ model, messages: [{ role: 'user', content: prompt, images }], stream: false }, signal); }
+  catch (e: any) { if (e?.name === 'AbortError') throw e; throw new Error(unreachableMessage()); }
+  const text = await r.text();
+  if (!r.ok) {
+    if (/not found|pull/i.test(text)) throw new Error(`The vision model "${model}" is not installed. Install one with the drive's engine, e.g. "ollama pull moondream" (about 1.7 GB).`);
+    if (/does not support|image/i.test(text)) throw new Error(`"${model}" can't read images. Pick a vision model such as moondream or llava.`);
+    throw new Error(`Local AI error ${r.status}: ${text.slice(0, 200)}`);
+  }
+  return JSON.parse(text).message?.content?.trim() || '';
+}

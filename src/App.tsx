@@ -18,6 +18,7 @@ import { nextRuns } from './lib/schedule';
 import TemplatesView from './components/TemplatesView';
 import './lib/mcpClient';
 import { McpHelper } from './McpHelper';
+import { VisionPicker } from './VisionPicker';
 import { exportToAppsScript, type Export } from './lib/appsScript';
 import { ExportScriptDialog } from './ExportScriptDialog';
 import { getTheme, setTheme, type Theme } from './lib/theme';
@@ -502,11 +503,13 @@ function Editor() {
                     {k === 'model' ? (
                       <>
                         <input list="af-models" value={v} placeholder="Pick or type, e.g. qwen2.5:3b"
-                          onChange={(e) => { set(e.target.value); ol.setLastModel(e.target.value); }} />
+                          onChange={(e) => { set(e.target.value); if (selected.type !== 'vision') ol.setLastModel(e.target.value); }} />
                         <span className={models.length ? 'af-hint' : 'af-status'}>
                           {models.length ? `${models.length} models found on this computer` : 'No models found: check AI settings (you can still type a model name).'}
                         </span>
                       </>
+                    ) : k === 'image' && String(v).startsWith('data:') ? (
+                      <span className="af-hint">An image file is chosen (preview below). <button onClick={() => set('{{input}}')}>Clear</button></span>
                     ) : k === 'method' ? (
                       <select value={v} onChange={(e) => set(e.target.value)}>
                         {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
@@ -526,6 +529,7 @@ function Editor() {
                 {NODE_KINDS[selected.type as NodeKind]?.group === 'Google' && ' Google nodes ask you to sign in with Google the first time and request only the permission they need. Sending email and invites with guests always asks you first.'}
                 {selected.type === 'httpRequest' && ' Secrets from the vault: {{secret.name}} (you are asked before one is sent).'}
                 {selected.type === 'agent' && ` Tools available: ${TOOL_NAMES.join(', ')}. The model must support tools (e.g. qwen2.5, llama3.1).`}</p>
+              {selected.type === 'vision' && <VisionPicker image={selected.data.config?.image || ''} models={models} onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {selected.type === 'mcpTool' && <McpHelper server={selected.data.config?.server || ''} onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {selected.type === 'ragAdd' && <RagFilePicker onPick={(patch) => updateSelected({ config: { ...selected.data.config, ...patch } })} />}
               {results[selected.id]?.input !== undefined && (
@@ -615,6 +619,6 @@ const FIELD_LABELS: Record<string, string> = {
   items: 'Items (a JSON list, or one item per line)', max: 'Most items', onError: 'If an item fails (stop/continue)',
   mode: 'Combine as (text / json / first)', seconds: 'Seconds to wait (max 3600)', code: 'JavaScript', timeout: 'Time limit (seconds)', flow: 'Flow on the runner (name or id)',
   server: 'Server (runner:files, runner:memory, runner:thinking, or an https://…/mcp address)', tool: 'Tool', args: 'Arguments (JSON)',
-  google: 'Include Google Tasks and Calendar (yes/no)', city: 'City (empty: {{vars.city}} from the variable set)', weather: 'Include weather (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
+  google: 'Include Google Tasks and Calendar (yes/no)', image: 'Image (URL, {{input}}, or choose a file below)', city: 'City (empty: {{vars.city}} from the variable set)', weather: 'Include weather (yes/no)', input: 'Start text', when: 'When', enabled: 'Enabled (yes/no)', model: 'Model', tools: 'Tools (comma separated)', maxSteps: 'Max steps', system: 'System instructions', prompt: 'Prompt',
   method: 'Method', url: 'URL', headers: 'Headers (one per line, Name: value)', body: 'Body', condition: 'Condition', key: 'Variable name', value: 'Value', message: 'Message',
 };
