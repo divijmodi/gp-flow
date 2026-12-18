@@ -17,12 +17,18 @@ export function unreachable() {
     (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? '' : ' On the online site, also allow "Local network access" for this site (icon left of the address bar).');
 }
 
+// When the runner can't be reached, background checks wait a minute before trying again (less work and
+// fewer failed requests on a slow laptop). Anything the owner clicks still tries straight away.
+let lastDown = 0;
+export const recentlyDown = () => Date.now() - lastDown < 60_000;
+
 async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const tok = localStorage.getItem(TOKEN_KEY);
   if (auth && tok) headers.Authorization = `Bearer ${tok}`;
   let r: Response;
-  try { r = await fetch(getRunnerUrl() + path, { ...init, headers }); } catch { throw new Error(unreachable()); }
+  try { r = await fetch(getRunnerUrl() + path, { ...init, headers }); } catch { lastDown = Date.now(); throw new Error(unreachable()); }
+  lastDown = 0;
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && auth) { unpair(); throw new Error('The runner no longer knows this browser. Pair again with the code shown in the runner window.'); }
   if (!r.ok) throw new Error(j.error || `Runner error ${r.status}`);

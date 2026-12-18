@@ -27,6 +27,7 @@ export function InboxView({ models, signedIn, approve, mode }: Props) {
   useEffect(() => {
     if (!rn.isPaired()) return;
     const sync = async () => {
+      if (rn.recentlyDown()) return;
       try { inbox.merge(await rn.getInbox()); await rn.syncInbox(inbox.raw()); } catch { /* runner off */ }
     };
     sync(); const t = setInterval(sync, 30_000);

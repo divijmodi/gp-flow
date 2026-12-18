@@ -68,6 +68,7 @@ function Editor() {
   const [files, setFiles] = useState<g.DriveFile[] | null>(null);
   const [status, setStatus] = useState('');
   const [boxSelect, setBoxSelect] = useState(false);
+  const [paletteQ, setPaletteQ] = useState('');
   const [fileOver, setFileOver] = useState(false);
   const { screenToFlowPosition } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -92,6 +93,7 @@ function Editor() {
   const seenApprovals = useRef(new Set<string>());
   const pollApprovals = useCallback(async () => {
     if (!rn.isPaired()) return setRunnerApprovals([]);
+    if (rn.recentlyDown()) return; // runner off: try again in a minute
     try {
       const list = await rn.approvals();
       setRunnerApprovals(list);
@@ -339,13 +341,17 @@ function Editor() {
         </nav>
         {view === 'flows' && <>
         <input className="af-name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
-        <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New</button>
-        <button onClick={exportJson}>Export JSON</button>
-        <button onClick={() => import('./lib/appsScript').then((m) => setScriptExport(m.exportToAppsScript(doc() as any)))} title="Run this flow on Google's servers, free, even with the laptop off">Export to Apps Script</button>
-        <label className="af-btn">Import JSON<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
-        <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
-          title="Drag on the canvas to box-select (Shift+drag works anytime)">Box select</button>
-        <button onClick={deleteSelected} disabled={!selectedNodes.length && !edges.some((e) => e.selected)}>Delete selected</button>
+        <Menu label="File">
+          <button onClick={() => { setName('My workflow'); setNodes(starter); setEdges(starterEdges); setFileId(undefined); setFlowId(crypto.randomUUID()); }}>New flow</button>
+          <label className="af-btn">Import JSON…<input type="file" accept=".json" hidden onChange={(e) => importJson(e.target.files?.[0])} /></label>
+          <button onClick={exportJson}>Export JSON</button>
+          <button onClick={() => import('./lib/appsScript').then((m) => setScriptExport(m.exportToAppsScript(doc() as any)))} title="Run this flow on Google's servers, free, even with the laptop off">Export to Apps Script…</button>
+        </Menu>
+        <Menu label="Edit">
+          <button className={boxSelect ? 'on' : ''} onClick={() => setBoxSelect((b) => !b)}
+            title="Drag on the canvas to box-select (Shift+drag works anytime)">{boxSelect ? '✓ ' : ''}Box select</button>
+          <button onClick={deleteSelected} disabled={!selectedNodes.length && !edges.some((e) => e.selected)}>Delete selected</button>
+        </Menu>
         {running ? (
           <button className="af-primary" onClick={() => running.abort()}>■ Stop</button>
         ) : (
@@ -359,20 +365,22 @@ function Editor() {
           {envs.list().map((x) => <option key={x.id} value={x.id}>Vars: {x.name}</option>)}
           <option value="__edit">Edit variable sets…</option>
         </select>
-        <button className={showVersions ? 'on' : ''} title="Version history of this flow"
-          onClick={() => { setShowVersions((v) => !v); setShowEnvs(false); setShowHistory(false); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🗂 Versions</button>
-        <button className={showHistory ? 'on' : ''} title="Run history"
-          onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowVersions(false); setShowEnvs(false); }}>🕘 History</button>
+        <Menu label="History">
+          <button className={showVersions ? 'on' : ''} title="Version history of this flow"
+            onClick={() => { setShowVersions((v) => !v); setShowEnvs(false); setShowHistory(false); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); }}>🗂 Versions of this flow</button>
+          <button className={showHistory ? 'on' : ''} title="Run history"
+            onClick={() => { setShowHistory((v) => !v); setShowStatus(false); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowVersions(false); setShowEnvs(false); }}>🕘 Run history</button>
+        </Menu>
         </>}
         <button className={showSettings ? 'on' : ''} onClick={() => { setShowSettings((v) => !v); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}
-          title="Local AI settings" onClickCapture={() => setShowVault(false)}>AI: {ollamaMsg ? '⚠' : `${models.length} models`}</button>
+          title="Local AI settings" onClickCapture={() => setShowVault(false)}>🧠<span className="af-lbl"> AI: {ollamaMsg ? '⚠' : `${models.length} models`}</span>{ollamaMsg && <span className="af-mob">⚠</span>}</button>
         <button className={showVault ? 'on' : ''} onClick={() => { setShowVault((v) => !v); setShowSettings(false); setShowRunner(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}
-          title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'} Vault</button>
+          title="Encrypted vault for tokens and keys">{vaultOpen ? '🔓' : '🔒'}<span className="af-lbl"> Vault</span></button>
         <button className={showRunner ? 'on' : ''} title="Background runner on this computer"
           onClick={() => { setShowRunner((v) => !v); setShowVault(false); setShowSettings(false); setShowStatus(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}>
-          ⚙ Runner{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
+          ⚙<span className="af-lbl"> Runner</span>{runnerApprovals.length > 0 && <span className="af-badge">{runnerApprovals.length}</span>}</button>
         <button className={showStatus ? 'on' : ''} title="Status, panic button and approval rules"
-          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}>🩺 Status</button>
+          onClick={() => { setShowStatus((v) => !v); setShowRunner(false); setShowVault(false); setShowSettings(false); setShowHistory(false); setShowVersions(false); setShowEnvs(false); setView('flows'); }}>🩺<span className="af-lbl"> Status</span></button>
         <button className="af-theme" title={`Theme: ${theme} (click to change)`} aria-label={`Theme: ${theme}`}
           onClick={() => { const next: Theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; setTheme(next); setThemeState(next); }}>
           {theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓'}</button>
@@ -414,16 +422,22 @@ function Editor() {
       ) : (
       <div className="af-main">
         <aside className="af-palette">
-          <h3>Nodes</h3>
-          {(Object.keys(NODE_KINDS) as NodeKind[]).map((k) => (
-            <button key={k} draggable style={{ borderLeftColor: NODE_KINDS[k].color }}
-              onDragStart={(e) => { e.dataTransfer.setData(DND_TYPE, k); e.dataTransfer.effectAllowed = 'copy'; }}
-              onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } addNode(k); }}
-              onPointerDown={onPalettePointerDown(k)} onPointerMove={onPalettePointerMove}
-              onPointerUp={onPalettePointerUp} onPointerCancel={onPalettePointerUp}>
-              <small>{NODE_KINDS[k].group}</small> {NODE_KINDS[k].title}
-            </button>
-          ))}
+          <input className="af-palette-search" value={paletteQ} onChange={(e) => setPaletteQ(e.target.value)} placeholder="Find a node…" aria-label="Find a node" />
+          {PALETTE_GROUPS.map((grp) => {
+            const kinds = (Object.keys(NODE_KINDS) as NodeKind[]).filter((k) => NODE_KINDS[k].group === grp &&
+              (!paletteQ.trim() || `${NODE_KINDS[k].title} ${grp}`.toLowerCase().includes(paletteQ.trim().toLowerCase())));
+            if (!kinds.length) return null;
+            return (<div key={grp} className="af-palette-group"><h4>{grp}</h4>
+              {kinds.map((k) => (
+                <button key={k} draggable style={{ borderLeftColor: NODE_KINDS[k].color }}
+                  onDragStart={(e) => { e.dataTransfer.setData(DND_TYPE, k); e.dataTransfer.effectAllowed = 'copy'; }}
+                  onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } addNode(k); }}
+                  onPointerDown={onPalettePointerDown(k)} onPointerMove={onPalettePointerMove}
+                  onPointerUp={onPalettePointerUp} onPointerCancel={onPalettePointerUp}>
+                  {NODE_KINDS[k].title}
+                </button>))}
+            </div>);
+          })}
         </aside>
         <div className="af-canvas" ref={canvasRef} onDragOver={onCanvasDragOver} onDrop={onCanvasDrop}>
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
@@ -617,6 +631,23 @@ function SchedulePreview({ when, enabled }: { when: string; enabled: boolean }) 
     <span className="af-sched"> {body}. {enabled ? '' : 'Turned off (enabled: no). '}
       Schedules run only on the background runner: send this flow there with ⚙ Runner, and keep the runner on.
       Examples: "every day at 08:00", "weekdays at 7:30", "mon, wed at 6pm", "every 15 minutes", or cron "0 8 * * 1-5".</span>
+  );
+}
+
+const PALETTE_GROUPS = ['Trigger', 'AI', 'Tool', 'Data', 'Logic', 'Output', 'Google'];
+
+/** A small dropdown menu for the toolbar; closes after a choice or a click elsewhere. */
+function Menu({ label, children }: { label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current?.open && !ref.current.contains(e.target as globalThis.Node)) ref.current.open = false; };
+    document.addEventListener('mousedown', close); return () => document.removeEventListener('mousedown', close);
+  }, []);
+  return (
+    <details className="af-menu" ref={ref}>
+      <summary>{label} ▾</summary>
+      <div className="af-menu-items" onClick={(e) => { if ((e.target as HTMLElement).closest('button')) ref.current!.open = false; }}>{children}</div>
+    </details>
   );
 }
 
